@@ -1,19 +1,13 @@
-const TIERS = [["Kite",10,"#ff5fa2"],["Balloon",30,"#ff9a3c"],["Jet",55,"#3ce0ff"],["Orbit",80,"#b27bff"],["Nova",100,"#ffe14a"]];
+const TIERS = [["Common",10,"#64748b"],["Uncommon",30,"#10b981"],["Rare",55,"#3b82f6"],["Epic",80,"#a855f7"],["Legendary",100,"#f59e0b"]];
 const PER_DAY = 7, SECONDS = 25, KM = 1;
 const $ = id => document.getElementById(id);
 
-// Pixel art is stored as the left half of each row and mirrored, so it is always symmetrical.
-const PAL = {k:"#1b1240", w:"#ffffff", g:"#b9c4ee", r:"#ff3d8b", o:"#ff9a3c", y:"#ffe14a", c:"#3ce0ff", p:"#b27bff"};
-const mirror = rows => rows.map(r => r + [...r].reverse().join(""));
-const ICONS = [
-  [".....k","....kr","...krr","..krrr",".krrrr","..krrr","...krr","....kr",".....k",".....k","....kk"],
-  ["...kkk","..kooo",".koooo",".koooo",".koooo","..kooo","...koo","....k.",".....k","....kk","....kk"],
-  [".....k","....kc","....kc","....kc","..kkcc",".kcccc","kccccc","kkk.kc","....kc","...kcc","...kkk"],
-  [".....k",".....k","....kp","kkk.kp","kpk.kp","kpkkkp","kpk.kp","kkk.kp","....kk",".....k","....kk"],
-  [".....o",".....y","..o..y","...yyy","....yw","oyyyww","....yw","...yyy","..o..y",".....y",".....o"],
-  [".....k","....kg","...kgg","..kggg",".kgggg","..kggg","...kgg","....kg",".....k","......","......"]
-].map(mirror);
-const gem = i => `<svg viewBox="0 0 12 11">` + ICONS[i].map((r, y) => [...r].map((c, x) => c === "." ? "" : `<rect x="${x}" y="${y}" width="1" height="1" fill="${PAL[c]}"/>`).join("")).join("") + "</svg>";
+// Rank badges: more chevrons means a rarer answer
+const gem = i => {
+  const colour = i < 5 ? TIERS[i][2] : "#cbd0e0", n = i < 5 ? i + 1 : 0;
+  const marks = n ? Array.from({length: n}, (_, k) => `<path d="M12 ${22.5 + (n - 1) * 2.4 - k * 4.8}l8-5 8 5"/>`).join("") : '<path d="M13 20h14"/>';
+  return `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="${colour}"/><circle cx="20" cy="20" r="16.5" fill="none" stroke="#fff" stroke-opacity=".35"/><g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${marks}</g></svg>`;
+};
 
 const now = new Date();
 const day = Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(2026, 11, 14)) / 864e5);
@@ -50,29 +44,67 @@ function match(q, text) {
 
 const score = () => state.results.reduce((s, r) => s + (r.tier < 0 ? 0 : TIERS[r.tier][1]), 0);
 
-// Pixel sky: drawn small and scaled up by the browser
+// Sky, planets and rocket, drawn at the screen's full resolution
 const cv = $("sky"), cx = cv.getContext("2d");
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const rand = (a, b) => a + Math.random() * (b - a);
-const PX = 4;
-const ROCKET = mirror(["........k",".......kr","......krr",".....krrr","....krrrr","....kkkkk","....kwwww","....kwwkk","....kwkcc","....kwkcc","....kwwkk","....kwwww","..k.kwwww",".kpkkwwww","kppkkyyyy","kppkkwwww","kpk.kkkkk","kk....kgg","......kkk"]);
-const STOPS = [["#35c6ff","#ffd1f0"],["#6a5cff","#ff9a8b"],["#3a1c8f","#e0479e"],["#0b0830","#3b1a78"]];
-const stars = Array.from({length: 45}, () => [Math.random() * .5, Math.random(), rand(0, 6)]);
+const STOPS = [["#1d4ed8","#7dd3fc","#fde7d3"],["#1e2a78","#6d5bd0","#fbb1a0"],["#0f1445","#3b2d86","#c0569c"],["#04061a","#0d1140","#33216b"]];
+const stars = Array.from({length: 90}, () => [Math.random() * .5, Math.random(), rand(.5, 1.6), rand(0, 6)]);
 let sparks = [], alt = 0, target = 0, boost = 0, last = 0, W, H;
 const mix = (a, b, p) => "#" + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - p) + parseInt(b.substr(i, 2), 16) * p).toString(16).padStart(2, "0")).join("");
-function resize() { W = cv.width = Math.ceil(innerWidth / PX / 2) * 2; H = cv.height = Math.ceil(innerHeight / PX); }
+function resize() { const d = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; cx.setTransform(d, 0, 0, d, 0, 0); }
 addEventListener("resize", resize); resize();
 
-const rect = (x, y, w, h, c) => { cx.fillStyle = c; cx.fillRect(Math.round(x), Math.round(y), w, h); };
-// draws a shape and its mirror image around the centre line
-const twin = (x, y, w, h, c) => { rect(W / 2 - x - w, y, w, h, c); rect(W / 2 + x, y, w, h, c); };
-function disc(x, y, r, c) { for (let dy = -r; dy <= r; dy++) { const w = Math.floor(Math.sqrt(r * r - dy * dy)); rect(x - w, y + dy, w * 2, 1, c); } }
+function linear(x0, y0, x1, y1, ...colours) {
+  const g = cx.createLinearGradient(x0, y0, x1, y1);
+  colours.forEach((c, i) => g.addColorStop(i / (colours.length - 1), c));
+  return g;
+}
+function glow(x, y, r, colour, alpha = "ff") {
+  const g = cx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, colour + alpha); g.addColorStop(1, colour + "00");
+  cx.fillStyle = g; cx.fillRect(x - r, y - r, r * 2, r * 2);
+}
+const path = (d, fill) => { cx.fillStyle = fill; cx.fill(new Path2D(d)); };
 
-function sparkPair(dx, y, vx, vy, life, colour) {
-  [-1, 1].forEach(d => sparks.push({x: d * dx, y, vx: d * vx, vy, life, colour}));
+function sparkPair(dx, y, vx, vy, life, colour, size) {
+  [-1, 1].forEach(d => sparks.push({x: d * dx, y, vx: d * vx, vy, life, max: life, colour, size}));
 }
 function burst(y, colour, n) {
-  for (let i = 0; i < n; i++) { const a = rand(-1.4, 1.4), v = rand(20, 110); sparkPair(2, y, Math.cos(a) * v, Math.sin(a) * v, rand(.5, 1.3), i % 3 ? colour : "#ffffff"); }
+  for (let i = 0; i < n; i++) { const a = rand(-1.5, 1.5), v = rand(80, 460); sparkPair(4, y, Math.cos(a) * v, Math.sin(a) * v, rand(.5, 1.3), i % 3 ? colour : "#ffffff", rand(1.5, 3.5)); }
+}
+
+function planet(x, y, r, light, dark, ringed, side) {
+  glow(x, y, r * 2.1, light, "40");
+  const g = cx.createRadialGradient(x - side * r * .4, y - r * .4, r * .1, x, y, r);
+  g.addColorStop(0, light); g.addColorStop(1, dark);
+  const ring = (from, to) => { cx.strokeStyle = "#e9e4ff99"; cx.lineWidth = r * .14; cx.beginPath(); cx.ellipse(x, y, r * 1.75, r * .42, side * -.3, from, to); cx.stroke(); };
+  if (ringed) ring(Math.PI, Math.PI * 2);
+  cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill();
+  if (ringed) ring(0, Math.PI);
+}
+
+// drawn around (0,0), 120 units tall, and mirror symmetrical
+function rocket(x, y, s, t) {
+  cx.save(); cx.translate(x, y); cx.scale(s, s);
+  const len = (boost > 0 ? 95 : 42) + Math.sin(t * 34) * 5 + Math.sin(t * 57) * 3;
+  glow(0, 62, boost > 0 ? 70 : 42, "#ffb347", "88");
+  [[15, len, "#ff6a3d"], [10, len * .72, "#ffc247"], [5, len * .45, "#fff6d5"]].forEach(([w, l, c]) =>
+    path(`M${-w} 52C${-w} ${52 + l * .45} -3 ${52 + l * .7} 0 ${52 + l}C3 ${52 + l * .7} ${w} ${52 + l * .45} ${w} 52Z`, c));
+  const fin = linear(-44, 0, 44, 0, "#3730a3", "#6366f1", "#3730a3");
+  path("M-20 8C-38 20 -44 38 -42 60L-18 44ZM20 8C38 20 44 38 42 60L18 44Z", fin);
+  path("M-14 44H14L11 54H-11Z", linear(-14, 0, 14, 0, "#394060", "#9aa3c2", "#394060"));
+  const body = "M0 -62C20 -46 25 -20 23 6C22 24 19 36 16 46H-16C-19 36 -22 24 -23 6C-25 -20 -20 -46 0 -62Z";
+  path(body, linear(-24, 0, 24, 0, "#aeb6d3", "#ffffff", "#ffffff", "#aeb6d3"));
+  cx.save(); cx.clip(new Path2D(body));
+  cx.fillStyle = linear(-24, 0, 24, 0, "#3730a3", "#818cf8", "#3730a3"); cx.fillRect(-30, -64, 60, 26);
+  cx.fillStyle = "#c7cbe0"; cx.fillRect(-30, -38, 60, 2);
+  cx.fillStyle = "#4f46e5"; cx.fillRect(-30, 28, 60, 5);
+  cx.restore();
+  cx.fillStyle = "#c3c9e0"; cx.beginPath(); cx.arc(0, -14, 12.5, 0, 7); cx.fill();
+  cx.fillStyle = linear(0, -24, 0, -4, "#a5f3fc", "#1d4ed8"); cx.beginPath(); cx.arc(0, -14, 9, 0, 7); cx.fill();
+  path("M-2.5 34H2.5L3.5 50H-3.5Z", "#4338ca");
+  cx.restore();
 }
 
 function frame(ms) {
@@ -81,55 +113,57 @@ function frame(ms) {
   alt += (target - alt) * Math.min(1, dt * 2);
   if (Math.abs(target - alt) < .5) alt = target;
   boost = Math.max(0, boost - dt);
-  $("alt").textContent = Math.round(alt) + " KM";
+  $("alt").textContent = Math.round(alt) + " km";
   const h = Math.min(1, alt / (PER_DAY * 100 * KM)), k = Math.min(2, Math.floor(h * 3)), f = h * 3 - k;
-  const top = mix(STOPS[k][0], STOPS[k + 1][0], f), bottom = mix(STOPS[k][1], STOPS[k + 1][1], f);
-  const bands = 14;
-  for (let i = 0; i < bands; i++) rect(0, i * H / bands, W, Math.ceil(H / bands) + 1, mix(top, bottom, i / (bands - 1)));
-  const speed = (alt - before) / dt;
+  cx.fillStyle = linear(0, 0, 0, H, ...[0, 1, 2].map(i => mix(STOPS[k][i], STOPS[k + 1][i], f)));
+  cx.fillRect(0, 0, W, H);
+  const speed = (alt - before) / dt, mid = W / 2;
 
-  if (h > .12) stars.forEach(([x, y, o]) => {
-    const sy = (y * H + alt * .5) % H, len = speed > 20 ? 4 : 1;
-    if (Math.sin(t * 3 + o) > -.6) twin(x * W, sy, 1, len, "#ffffff");
+  [-1, 1].forEach(d => glow(mid + d * W * .36, H * .3, Math.max(W, H) * .32, "#a855f7", Math.round(20 + h * 40).toString(16)));
+  stars.forEach(([x, y, r, o]) => {
+    cx.globalAlpha = Math.min(1, .12 + h * 1.6) * (.65 + .35 * Math.sin(t * 2 + o));
+    cx.fillStyle = "#fff";
+    const sy = (y * H + alt * r * 1.4) % H, len = r + Math.min(22, speed * r * .09);
+    [-1, 1].forEach(d => cx.fillRect(mid + d * x * W, sy, r, len));
   });
-  // planets rise into view as the rocket climbs
-  [[.36, 420, 9, "#ff9a3c", "#ffe14a"], [.27, 250, 6, "#3ce0ff", "#b7f6ff"]].forEach(([x, at, r, c, hi]) => {
-    const y = H * .34 + (alt - at) * .35;
-    if (y > -r && y < H + r && alt > 80) [-1, 1].forEach(d => { const px = W / 2 + d * x * W; disc(px, y, r, c); disc(px - 2, y - 2, Math.ceil(r / 3), hi); rect(px - r - 4, y, (r + 4) * 2, 1, "#fff8ff"); });
+  cx.globalAlpha = 1;
+  [[.37, 430, 34, "#fdba74", "#9a3412", true], [.29, 240, 20, "#a5f3fc", "#155e75", false]].forEach(([x, at, r, a, b, ringed]) => {
+    const y = H * .3 + (alt - at) * .9, size = r * Math.min(1.3, W / 900 + .35);
+    if (alt > 70 && y > -size * 2 && y < H + size * 2) [-1, 1].forEach(d => planet(mid + d * x * W, y, size, a, b, ringed, d));
   });
-  if (h < .6) [[.34, .2, 1.3], [.22, .46, .8], [.42, .66, 1]].forEach(([x, y, s]) => {
-    const cy = y * H + alt * 1.1 * s, cxp = x * W + Math.sin(t * .6 + y * 9) * 5;
-    twin(cxp - 12 * s, cy, Math.round(24 * s), Math.round(5 * s), "#ffffff");
-    twin(cxp - 7 * s, cy - 4 * s, Math.round(13 * s), Math.round(5 * s), "#ffffff");
-    twin(cxp - 10 * s, cy + 5 * s, Math.round(20 * s), 2, "#d7c8ff");
+  if (h < .6) [[.34, .22, 1.2], [.23, .48, .8], [.45, .62, 1]].forEach(([x, y, s]) => {
+    const cy = y * H + alt * 2.4 * s, dx = x * W + Math.sin(t * .35 + y * 9) * 14;
+    [-1, 1].forEach(d => [[0, 0, 62], [d * 46, 8, 44], [-d * 48, 10, 40], [d * 12, -18, 40]].forEach(([ox, oy, r]) => glow(mid + d * dx + ox * s, cy + oy * s, r * s, "#ffffff", "8c")));
   });
 
-  const hud = $("alt").getBoundingClientRect().bottom / PX, card = document.querySelector("main").getBoundingClientRect().top / PX;
-  const gap = card - hud;
-  const s = Math.max(1, Math.min(3, Math.floor(gap / 34)));
-  const rh = ROCKET.length * s;
-  const jitter = boost > 0 && !calm ? Math.round(rand(-1, 1)) : 0;
-  const y = Math.round(hud + Math.max(1, (gap - rh - 8 * s) / 2) + Math.sin(t * 2.2) * 1.5) + jitter;
+  const hud = document.querySelector(".hud").getBoundingClientRect().bottom, card = document.querySelector("main").getBoundingClientRect().top;
+  const gap = card - hud, s = Math.max(.4, Math.min(1.5, gap / 185));
+  const jitter = boost > 0 && !calm ? rand(-2, 2) : 0;
+  const y = hud + gap / 2 - 6 * s + Math.sin(t * 1.8) * 3 + jitter;
 
-  // launch pad, seen until lift-off
-  const ground = card - 4 + alt * 2.5;
-  if (ground < H + 40) {
-    for (let i = 0; i < W / 2; i += 10) { const bh = 8 + (i * 7) % 17; twin(i, ground - bh, 8, bh + H, i % 20 ? "#7b4bd6" : "#5a3bb8"); twin(i + 2, ground - bh + 3, 2, 2, "#ffe14a"); }
-    twin(0, ground, W / 2 + 1, H, "#2fbf71");
-    twin(0, ground, 16, 3, "#b9c4ee");
-    [3, 9, 15, 21].forEach(n => twin(11 * s + 2, ground - n, 3, 3, n % 2 ? "#ff3d8b" : "#ffffff"));
+  // curved planet surface and launch towers, which drop away after lift-off
+  const ground = card - 8 + alt * 3.2, R = Math.max(W * 1.4, 900);
+  if (ground < H + 80) {
+    cx.save();
+    cx.shadowColor = "#bae6fd"; cx.shadowBlur = 40;
+    cx.fillStyle = linear(0, ground, 0, ground + 220, "#1f7a6d", "#0b2a3f");
+    cx.beginPath(); cx.arc(mid, ground + R, R, 0, 7); cx.fill();
+    cx.restore();
+    [-1, 1].forEach(d => {
+      const x = mid + d * 58 * s;
+      cx.strokeStyle = "#1e2450"; cx.lineWidth = 2.5 * s;
+      cx.beginPath(); cx.moveTo(x - 7 * s, ground + 3); cx.lineTo(x, ground - 85 * s); cx.lineTo(x + 7 * s, ground + 3);
+      for (let i = 1; i < 6; i++) { const w = 7 * s * (1 - i / 6), ly = ground - i * 14 * s; cx.moveTo(x - w, ly); cx.lineTo(x + w, ly); }
+      cx.stroke();
+      glow(x, ground - 86 * s, 9 * s, "#fb7185");
+    });
   }
+  rocket(mid, y, s, t);
 
-  const flame = (boost > 0 ? 14 : 5) + Math.floor(Math.sin(t * 30) * 2);
-  for (let i = 0; i < flame; i++) {
-    const w = Math.max(1, Math.round(4 * (1 - i / flame)));
-    twin(0, y + rh - s + i * s, w * s, s, i < flame * .35 ? "#ffe14a" : i < flame * .7 ? "#ff9a3c" : "#ff3d8b");
-  }
-  ROCKET.forEach((row, ry) => [...row].forEach((c, rx) => { if (c !== ".") rect(W / 2 + (rx - 9) * s, y + ry * s, s, s, PAL[c]); }));
-
-  if (!calm && Math.random() < (boost > 0 ? 1 : .15)) sparkPair(rand(1, 5), y + rh + 4, rand(2, 22), rand(30, 80), rand(.4, .9), boost > 0 ? "#ffe14a" : "#ffffff");
+  if (!calm && Math.random() < (boost > 0 ? 1 : .2)) sparkPair(rand(1, 8), y + 60 * s, rand(4, 40), rand(90, 260), rand(.4, .9), boost > 0 ? "#ffd27a" : "#ffffff", rand(1.5, 4) * s);
   sparks = sparks.filter(q => (q.life -= dt) > 0);
-  sparks.forEach(q => { q.x += q.vx * dt; q.y += q.vy * dt; const n = q.life > .4 ? 2 : 1; rect(W / 2 + q.x - n / 2, q.y, n, n, q.colour); });
+  sparks.forEach(q => { q.x += q.vx * dt; q.y += q.vy * dt; cx.globalAlpha = q.life / q.max; cx.fillStyle = q.colour; cx.beginPath(); cx.arc(mid + q.x, q.y, q.size, 0, 7); cx.fill(); });
+  cx.globalAlpha = 1;
   requestAnimationFrame(frame);
 }
 
@@ -142,7 +176,7 @@ function fly(animate, hit) {
   boost = .9 + hit.tier * .3;
   restart(document.body, "shake");
   if (hit.tier >= 3) restart($("flash"), "on");
-  burst($("alt").getBoundingClientRect().bottom / PX + 25, TIERS[hit.tier][2], 14 + hit.tier * 10);
+  burst(document.querySelector("main").getBoundingClientRect().top - 60, TIERS[hit.tier][2], 14 + hit.tier * 10);
 }
 
 const screen = id => ["start", "play", "done"].forEach(s => $(s).hidden = s !== id);
@@ -177,7 +211,7 @@ function answer(hit) {
   $("gem").innerHTML = gem(hit ? hit.tier : 5);
   $("tier").textContent = hit ? TIERS[hit.tier][0] : "Out of time";
   $("gain").textContent = hit ? `"${hit.name}" climbs ${TIERS[hit.tier][1] * KM} km` : "No height gained this round.";
-  $("next").textContent = state.results.length < PER_DAY ? "NEXT" : "RESULTS";
+  $("next").textContent = state.results.length < PER_DAY ? "Next question" : "See results";
   $("next").focus();
   $("play").classList.remove("urgent");
   fly(true, hit);
@@ -186,7 +220,7 @@ function answer(hit) {
 
 function finish() {
   screen("done");
-  $("total").textContent = `${score()}/${PER_DAY * 100} PTS · ${score() * KM} KM`;
+  $("total").textContent = `${score()}/${PER_DAY * 100} points · ${score() * KM} km`;
   $("summary").replaceChildren(...state.results.map((r, i) => {
     const li = document.createElement("li");
     li.innerHTML = gem(r.tier < 0 ? 5 : r.tier) + "<span><small></small><span></span></span><b></b>";
@@ -199,10 +233,10 @@ function finish() {
   FX.finale(score(), PER_DAY * 100);
 }
 
-$("legend").innerHTML = TIERS.map(([n, p, c], i) => `<li style="--c:${c}33">${gem(i)}<span>${n}</span><span>${p}</span></li>`).join("");
+$("legend").innerHTML = TIERS.map(([n, p, c], i) => `<li>${gem(i)}<span>${n}</span><span>${p}</span></li>`).join("");
 const pips = () => document.querySelector(".pips").replaceChildren(...Array.from({length: PER_DAY}, (_, i) => {
   const li = document.createElement("li"), r = state.results[i];
-  if (r) li.style.background = r.tier < 0 ? "#8b8fa8" : TIERS[r.tier][2];
+  if (r) li.style.background = r.tier < 0 ? "#94a3b8" : TIERS[r.tier][2];
   else if (i === state.results.length) li.className = "now";
   return li;
 }));
@@ -218,7 +252,7 @@ $("form").onsubmit = e => {
 };
 $("share").onclick = async () => {
   const text = `Sky High ${day + 1}: ${score()}/700\n` + state.results.map(r => r.tier < 0 ? "⬛" : ["🪁","🎈","✈️","🛰️","🌟"][r.tier]).join("");
-  try { await navigator.clipboard.writeText(text); $("share").textContent = "COPIED"; }
+  try { await navigator.clipboard.writeText(text); $("share").textContent = "Copied"; }
   catch { prompt("Copy your result", text); }
 };
 $("again").onclick = () => { try { localStorage.removeItem(KEY); } catch {} location.reload(); };
