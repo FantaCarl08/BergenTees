@@ -251,7 +251,7 @@ $("form").onsubmit = e => {
   $("msg").textContent = "Not on the list. Try another.";
 };
 $("share").onclick = async () => {
-  const text = `Sky High ${day + 1}: ${score()}/700\n` + state.results.map(r => r.tier < 0 ? "⬛" : ["🪁","🎈","✈️","🛰️","🌟"][r.tier]).join("");
+  const text = `Sky High ${day + 1}: ${score()}/700\n` + state.results.map(r => r.tier < 0 ? "⬛" : ["⚪","🟢","🔵","🟣","🟠"][r.tier]).join("");
   try { await navigator.clipboard.writeText(text); $("share").textContent = "Copied"; }
   catch { prompt("Copy your result", text); }
 };
