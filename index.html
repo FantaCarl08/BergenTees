@@ -1,33 +1,55 @@
 <!doctype html>
-<html lang="no">
+<html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>BergenTees</title>
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="style.css" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rock Bottom · daily dig</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main id="site">
-    <header class="hero">
-      <div class="logo-box">
-        <div class="logo-stage">
-          <div id="logo" class="logo" data-text="B-TOWN"></div>
-        </div>
-      </div>
-    </header>
+<div id="earth" aria-hidden="true"></div>
+<div id="drill" aria-hidden="true">
+  <svg viewBox="0 0 40 70"><rect x="17" y="0" width="6" height="28" fill="#2b2118"/><rect x="6" y="24" width="28" height="18" rx="4" fill="#e4572e"/><path class="bit" d="M9 42h22L20 68z" fill="#d9d4cc"/><path d="M13 49h14M16 57h8" stroke="#2b2118" stroke-width="2.5"/></svg>
+</div>
+<header>
+  <strong>ROCK BOTTOM</strong>
+  <span id="depth">0 m</span>
+</header>
+<main>
+  <section id="start" class="card">
+    <h1>Dig deeper than the obvious.</h1>
+    <p>7 questions, 25 seconds each. The less obvious your answer, the further you drill.</p>
+    <ul id="legend"></ul>
+    <button id="go">Start today's dig</button>
+  </section>
 
-    <div class="menu-wrap">
-      <nav class="menu">
-        <a href="butikk.html">Butikk</a>
-      </nav>
+  <section id="play" class="card" hidden>
+    <div class="row"><span id="count"></span><span id="secs"></span></div>
+    <div id="fuse"><i></i></div>
+    <h2 id="question"></h2>
+    <form id="form" autocomplete="off">
+      <input id="answer" placeholder="Type one answer" aria-label="Your answer" spellcheck="false">
+      <button>Drill</button>
+    </form>
+    <p id="msg" role="status"></p>
+    <div id="reveal" hidden>
+      <div id="gem"></div>
+      <h3 id="tier"></h3>
+      <p id="gain"></p>
+      <button id="next">Next question</button>
     </div>
+  </section>
 
-    <footer class="contact">
-      <p>kontakt.btown@gmail.com</p>
-    </footer>
-  </main>
-
-  <script src="logo.js"></script>
+  <section id="done" class="card" hidden>
+    <h2>Dig complete</h2>
+    <p id="total"></p>
+    <ol id="summary"></ol>
+    <button id="share">Copy result</button>
+    <button id="again" class="ghost">Reset today (testing)</button>
+  </section>
+</main>
+<script src="questions.js"></script>
+<script src="game.js"></script>
 </body>
 </html>
