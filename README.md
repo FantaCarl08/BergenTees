@@ -1,5 +1,5 @@
-# Sky High
-A daily trivia game: 7 questions, 25 seconds each. Rarer answers fly higher.
+# Prism Slash
+Slice glowing crystals with your index finger, tracked by the webcam, or with the mouse. Avoid the spiked mines.
 
-Open `index.html` in a browser. Questions and accepted answers are in `questions.js`.
-Font: Space Grotesk (SIL Open Font License, see `FONT-LICENSE.txt`).
+The camera needs https or localhost. To run locally: `python3 -m http.server`, then open http://localhost:8000.
+Hand tracking: MediaPipe Hands (see `vendor/NOTICE.txt`). Font: Space Grotesk (see `FONT-LICENSE.txt`).

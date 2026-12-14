@@ -1,262 +1,250 @@
-const TIERS = [["Common",10,"#64748b"],["Uncommon",30,"#10b981"],["Rare",55,"#3b82f6"],["Epic",80,"#a855f7"],["Legendary",100,"#f59e0b"]];
-const PER_DAY = 7, SECONDS = 25, KM = 1;
 const $ = id => document.getElementById(id);
-
-// Rank badges: more chevrons means a rarer answer
-const gem = i => {
-  const colour = i < 5 ? TIERS[i][2] : "#cbd0e0", n = i < 5 ? i + 1 : 0;
-  const marks = n ? Array.from({length: n}, (_, k) => `<path d="M12 ${22.5 + (n - 1) * 2.4 - k * 4.8}l8-5 8 5"/>`).join("") : '<path d="M13 20h14"/>';
-  return `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="${colour}"/><circle cx="20" cy="20" r="16.5" fill="none" stroke="#fff" stroke-opacity=".35"/><g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${marks}</g></svg>`;
-};
-
-const now = new Date();
-const day = Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(2026, 11, 14)) / 864e5);
-const set = Array.from({length: PER_DAY}, (_, i) => QUESTIONS[(((day * PER_DAY + i) % QUESTIONS.length) + QUESTIONS.length) % QUESTIONS.length]);
-const KEY = "skyhigh2-" + day;
-
-let state = {results: [], deadline: 0, started: false};
-try { state = JSON.parse(localStorage.getItem(KEY)) || state; } catch {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
-
-let timer, shown = 0;
-const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9æø ]/g, " ").replace(/\s+/g, " ").trim().replace(/^(the|a|an) /, "");
-
-// true if the strings differ by at most one typo
-function near(a, b) {
-  if (Math.abs(a.length - b.length) > 1) return false;
-  let i = 0;
-  while (i < a.length && a[i] === b[i]) i++;
-  return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
-}
-
-function match(q, text) {
-  const t = norm(text), all = [];
-  q.slice(1).forEach((group, tier) => group.forEach(entry => {
-    const names = entry.split("|");
-    names.forEach(n => all.push({key: norm(n).replace(/ /g, ""), name: names[0], tier}));
-  }));
-  // also try the singular form, and ignore spaces
-  const forms = [t, t.replace(/ies$/, "y"), t.replace(/es$/, ""), t.replace(/s$/, "")].map(f => f.replace(/ /g, ""));
-  for (const f of forms) { const hit = all.find(a => a.key === f); if (hit) return hit; }
-  const close = all.filter(a => a.key.length >= 6 && near(a.key, forms[0]));
-  return new Set(close.map(a => a.name)).size === 1 ? close[0] : null;
-}
-
-const score = () => state.results.reduce((s, r) => s + (r.tier < 0 ? 0 : TIERS[r.tier][1]), 0);
-
-// Sky, planets and rocket, drawn at the screen's full resolution
-const cv = $("sky"), cx = cv.getContext("2d");
-const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const cv = $("game"), cx = cv.getContext("2d"), cam = $("cam");
 const rand = (a, b) => a + Math.random() * (b - a);
-const STOPS = [["#1d4ed8","#7dd3fc","#fde7d3"],["#1e2a78","#6d5bd0","#fbb1a0"],["#0f1445","#3b2d86","#c0569c"],["#04061a","#0d1140","#33216b"]];
-const stars = Array.from({length: 90}, () => [Math.random() * .5, Math.random(), rand(.5, 1.6), rand(0, 6)]);
-let sparks = [], alt = 0, target = 0, boost = 0, last = 0, W, H;
-const mix = (a, b, p) => "#" + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - p) + parseInt(b.substr(i, 2), 16) * p).toString(16).padStart(2, "0")).join("");
-function resize() { const d = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; cx.setTransform(d, 0, 0, d, 0, 0); }
+const COLOURS = ["#38bdf8", "#c084fc", "#fb7185", "#fbbf24", "#34d399"];
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let W, H, U;
+function resize() {
+  const d = Math.min(2, devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight; U = Math.min(W, H);
+  cv.width = W * d; cv.height = H * d; cx.setTransform(d, 0, 0, d, 0, 0);
+}
 addEventListener("resize", resize); resize();
 
-function linear(x0, y0, x1, y1, ...colours) {
-  const g = cx.createLinearGradient(x0, y0, x1, y1);
-  colours.forEach((c, i) => g.addColorStop(i / (colours.length - 1), c));
-  return g;
-}
-function glow(x, y, r, colour, alpha = "ff") {
-  const g = cx.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, colour + alpha); g.addColorStop(1, colour + "00");
-  cx.fillStyle = g; cx.fillRect(x - r, y - r, r * 2, r * 2);
-}
-const path = (d, fill) => { cx.fillStyle = fill; cx.fill(new Path2D(d)); };
+// ---------- state ----------
+let playing = false, things = [], halves = [], bits = [], words = [], blades = {};
+let score = 0, lives = 3, combo = 0, comboAt = 0, nextWave = 0, elapsed = 0, shake = 0, best = 0, mode = "", last = 0;
+try { best = +localStorage.getItem("prism-best") || 0; } catch {}
 
-function sparkPair(dx, y, vx, vy, life, colour, size) {
-  [-1, 1].forEach(d => sparks.push({x: d * dx, y, vx: d * vx, vy, life, max: life, colour, size}));
+// ---------- sound ----------
+let audio, muted = false;
+function tone(freq, len, type = "sine", vol = .08, to = 0, at = 0) {
+  if (muted) return;
+  try {
+    audio = audio || new AudioContext();
+    const t = audio.currentTime + at, o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t + len);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len);
+  } catch {}
 }
-function burst(y, colour, n) {
-  for (let i = 0; i < n; i++) { const a = rand(-1.5, 1.5), v = rand(80, 460); sparkPair(4, y, Math.cos(a) * v, Math.sin(a) * v, rand(.5, 1.3), i % 3 ? colour : "#ffffff", rand(1.5, 3.5)); }
+$("mute").onclick = () => { muted = !muted; $("mute").textContent = muted ? "Sound off" : "Sound on"; };
+
+// ---------- game ----------
+function hud() { $("score").textContent = score; $("best").textContent = best; $("lives").textContent = "◆".repeat(lives) + "◇".repeat(3 - lives); }
+
+function launch(side, offset, mine) {
+  const g = H * 1.05, height = H * rand(.55, .78), r = U * (mine ? .055 : .065);
+  const x = W / 2 + side * offset;
+  things.push({x, y: H + r, vx: -side * rand(.01, .1) * W, vy: -Math.sqrt(2 * g * height), g, r, mine,
+    rot: rand(0, 7), spin: rand(-2.5, 2.5), sides: 3 + Math.floor(rand(0, 4)), colour: COLOURS[Math.floor(rand(0, COLOURS.length))]});
 }
 
-function planet(x, y, r, light, dark, ringed, side) {
-  glow(x, y, r * 2.1, light, "40");
-  const g = cx.createRadialGradient(x - side * r * .4, y - r * .4, r * .1, x, y, r);
-  g.addColorStop(0, light); g.addColorStop(1, dark);
-  const ring = (from, to) => { cx.strokeStyle = "#e9e4ff99"; cx.lineWidth = r * .14; cx.beginPath(); cx.ellipse(x, y, r * 1.75, r * .42, side * -.3, from, to); cx.stroke(); };
-  if (ringed) ring(Math.PI, Math.PI * 2);
-  cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill();
-  if (ringed) ring(0, Math.PI);
+// waves are launched from both sides of the centre line
+function wave() {
+  const level = Math.min(1, elapsed / 90), offset = rand(.08, .32) * W;
+  const pairs = Math.random() < .25 + level * .5;
+  if (pairs) { launch(-1, offset); launch(1, offset); }
+  else launch(Math.random() < .5 ? -1 : 1, offset);
+  if (elapsed > 6 && Math.random() < .2 + level * .3) launch(Math.random() < .5 ? -1 : 1, rand(0, .1) * W, true);
+  nextWave = elapsed + 1.6 - level * .8;
 }
 
-// drawn around (0,0), 120 units tall, and mirror symmetrical
-function rocket(x, y, s, t) {
-  cx.save(); cx.translate(x, y); cx.scale(s, s);
-  const len = (boost > 0 ? 95 : 42) + Math.sin(t * 34) * 5 + Math.sin(t * 57) * 3;
-  glow(0, 62, boost > 0 ? 70 : 42, "#ffb347", "88");
-  [[15, len, "#ff6a3d"], [10, len * .72, "#ffc247"], [5, len * .45, "#fff6d5"]].forEach(([w, l, c]) =>
-    path(`M${-w} 52C${-w} ${52 + l * .45} -3 ${52 + l * .7} 0 ${52 + l}C3 ${52 + l * .7} ${w} ${52 + l * .45} ${w} 52Z`, c));
-  const fin = linear(-44, 0, 44, 0, "#3730a3", "#6366f1", "#3730a3");
-  path("M-20 8C-38 20 -44 38 -42 60L-18 44ZM20 8C38 20 44 38 42 60L18 44Z", fin);
-  path("M-14 44H14L11 54H-11Z", linear(-14, 0, 14, 0, "#394060", "#9aa3c2", "#394060"));
-  const body = "M0 -62C20 -46 25 -20 23 6C22 24 19 36 16 46H-16C-19 36 -22 24 -23 6C-25 -20 -20 -46 0 -62Z";
-  path(body, linear(-24, 0, 24, 0, "#aeb6d3", "#ffffff", "#ffffff", "#aeb6d3"));
-  cx.save(); cx.clip(new Path2D(body));
-  cx.fillStyle = linear(-24, 0, 24, 0, "#3730a3", "#818cf8", "#3730a3"); cx.fillRect(-30, -64, 60, 26);
-  cx.fillStyle = "#c7cbe0"; cx.fillRect(-30, -38, 60, 2);
-  cx.fillStyle = "#4f46e5"; cx.fillRect(-30, 28, 60, 5);
-  cx.restore();
-  cx.fillStyle = "#c3c9e0"; cx.beginPath(); cx.arc(0, -14, 12.5, 0, 7); cx.fill();
-  cx.fillStyle = linear(0, -24, 0, -4, "#a5f3fc", "#1d4ed8"); cx.beginPath(); cx.arc(0, -14, 9, 0, 7); cx.fill();
-  path("M-2.5 34H2.5L3.5 50H-3.5Z", "#4338ca");
-  cx.restore();
+function spray(x, y, colour, n, power) {
+  for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(power * .2, power); bits.push({x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(.4, 1), colour}); }
+}
+function say(text, x, y, colour, size) { words.push({text, x, y, colour, size, t: 0}); }
+
+function slice(o, angle) {
+  things.splice(things.indexOf(o), 1);
+  if (o.mine) {
+    lives--; combo = 0; shake = .5;
+    spray(o.x, o.y, "#f43f5e", 60, U); say("Mine!", o.x, o.y, "#fb7185", 40);
+    tone(120, .6, "sawtooth", .16, 30);
+  } else {
+    combo = elapsed - comboAt < .6 ? combo + 1 : 1; comboAt = elapsed;
+    score += combo;
+    [-1, 1].forEach(d => halves.push({x: o.x, y: o.y, r: o.r, sides: o.sides, rot: o.rot - angle, angle, d, colour: o.colour,
+      vx: o.vx - Math.sin(angle) * d * 160, vy: o.vy * .4 + Math.cos(angle) * d * 160, g: o.g, turn: 0}));
+    spray(o.x, o.y, o.colour, 26, U * .7);
+    if (combo > 1) say("Combo x" + combo, o.x, o.y - o.r, "#fde68a", 26 + combo * 3);
+    tone(500 + combo * 130, .14, "triangle", .1, 900 + combo * 180);
+  }
+  hud();
+  if (lives <= 0) end();
+}
+
+// distance from point to the line segment a-b
+function reach(px, py, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy;
+  const t = len ? Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / len)) : 0;
+  return Math.hypot(px - a.x - t * dx, py - a.y - t * dy);
+}
+
+// a blade is a finger or the mouse; it only cuts while moving fast enough
+function move(id, x, y) {
+  const now = performance.now(), blade = blades[id] || (blades[id] = []), prev = blade[blade.length - 1];
+  const point = {x, y, t: now};
+  blade.push(point);
+  if (!prev || !playing || now - prev.t > 200) return;
+  const speed = Math.hypot(x - prev.x, y - prev.y) / Math.max(1, now - prev.t) * 1000;
+  if (speed < U * .6) return;
+  const angle = Math.atan2(y - prev.y, x - prev.x);
+  for (const o of [...things]) if (playing && reach(o.x, o.y, prev, point) < o.r * (o.mine ? .85 : 1.1)) slice(o, angle);
+}
+
+function start() {
+  things = []; halves = []; bits = []; words = [];
+  score = 0; lives = 3; combo = 0; elapsed = 0; nextWave = .8; playing = true;
+  $("menu").hidden = true; $("hud").hidden = false; hud();
+  tone(300, .3, "triangle", .1, 900);
+}
+
+function end() {
+  playing = false;
+  const record = score > best;
+  if (record) { best = score; try { localStorage.setItem("prism-best", best); } catch {} }
+  hud();
+  $("info").textContent = `${record ? "New best! " : ""}You scored ${score}.`;
+  $("camera").textContent = mode === "camera" ? "Play again" : "Play with camera";
+  $("mouse").textContent = mode === "mouse" ? "Play again" : "Play with mouse or touch";
+  things = [];
+  setTimeout(() => $("menu").hidden = false, 700);
+}
+
+// ---------- drawing ----------
+function shape(r, sides) {
+  cx.beginPath();
+  for (let i = 0; i < sides; i++) { const a = i / sides * Math.PI * 2; cx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  cx.closePath();
+}
+function crystal(r, sides, colour) {
+  const g = cx.createLinearGradient(-r, -r, r, r);
+  g.addColorStop(0, "#ffffff"); g.addColorStop(.35, colour); g.addColorStop(1, colour + "66");
+  cx.shadowColor = colour; cx.shadowBlur = 24;
+  shape(r, sides); cx.fillStyle = g; cx.fill();
+  cx.shadowBlur = 0; cx.strokeStyle = "#ffffffcc"; cx.lineWidth = 2; cx.stroke();
+  shape(r * .5, sides); cx.stroke();
+  cx.beginPath();
+  for (let i = 0; i < sides; i++) { const a = i / sides * Math.PI * 2; cx.moveTo(Math.cos(a) * r * .5, Math.sin(a) * r * .5); cx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  cx.globalAlpha *= .5; cx.stroke();
+}
+function mine(r, t) {
+  cx.shadowColor = "#f43f5e"; cx.shadowBlur = 26 + Math.sin(t * 9) * 10;
+  cx.beginPath();
+  for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2, d = i % 2 ? r * .72 : r * 1.2; cx.lineTo(Math.cos(a) * d, Math.sin(a) * d); }
+  cx.closePath(); cx.fillStyle = "#1a0b16"; cx.fill();
+  cx.strokeStyle = "#f43f5e"; cx.lineWidth = 3; cx.stroke(); cx.shadowBlur = 0;
+  cx.beginPath(); cx.arc(0, 0, r * .28, 0, 7); cx.fillStyle = "#f43f5e"; cx.fill();
 }
 
 function frame(ms) {
   const t = ms / 1000, dt = Math.min(.05, t - last || .016); last = t;
-  const before = alt;
-  alt += (target - alt) * Math.min(1, dt * 2);
-  if (Math.abs(target - alt) < .5) alt = target;
-  boost = Math.max(0, boost - dt);
-  $("alt").textContent = Math.round(alt) + " km";
-  const h = Math.min(1, alt / (PER_DAY * 100 * KM)), k = Math.min(2, Math.floor(h * 3)), f = h * 3 - k;
-  cx.fillStyle = linear(0, 0, 0, H, ...[0, 1, 2].map(i => mix(STOPS[k][i], STOPS[k + 1][i], f)));
-  cx.fillRect(0, 0, W, H);
-  const speed = (alt - before) / dt, mid = W / 2;
+  cx.clearRect(0, 0, W, H);
+  cx.save();
+  shake = Math.max(0, shake - dt);
+  if (shake && !calm) cx.translate(rand(-14, 14) * shake * 2, rand(-14, 14) * shake * 2);
 
-  [-1, 1].forEach(d => glow(mid + d * W * .36, H * .3, Math.max(W, H) * .32, "#a855f7", Math.round(20 + h * 40).toString(16)));
-  stars.forEach(([x, y, r, o]) => {
-    cx.globalAlpha = Math.min(1, .12 + h * 1.6) * (.65 + .35 * Math.sin(t * 2 + o));
-    cx.fillStyle = "#fff";
-    const sy = (y * H + alt * r * 1.4) % H, len = r + Math.min(22, speed * r * .09);
-    [-1, 1].forEach(d => cx.fillRect(mid + d * x * W, sy, r, len));
-  });
-  cx.globalAlpha = 1;
-  [[.37, 430, 34, "#fdba74", "#9a3412", true], [.29, 240, 20, "#a5f3fc", "#155e75", false]].forEach(([x, at, r, a, b, ringed]) => {
-    const y = H * .3 + (alt - at) * .9, size = r * Math.min(1.3, W / 900 + .35);
-    if (alt > 70 && y > -size * 2 && y < H + size * 2) [-1, 1].forEach(d => planet(mid + d * x * W, y, size, a, b, ringed, d));
-  });
-  if (h < .6) [[.34, .22, 1.2], [.23, .48, .8], [.45, .62, 1]].forEach(([x, y, s]) => {
-    const cy = y * H + alt * 2.4 * s, dx = x * W + Math.sin(t * .35 + y * 9) * 14;
-    [-1, 1].forEach(d => [[0, 0, 62], [d * 46, 8, 44], [-d * 48, 10, 40], [d * 12, -18, 40]].forEach(([ox, oy, r]) => glow(mid + d * dx + ox * s, cy + oy * s, r * s, "#ffffff", "8c")));
-  });
-
-  const hud = document.querySelector(".hud").getBoundingClientRect().bottom, card = document.querySelector("main").getBoundingClientRect().top;
-  const gap = card - hud, s = Math.max(.4, Math.min(1.5, gap / 185));
-  const jitter = boost > 0 && !calm ? rand(-2, 2) : 0;
-  const y = hud + gap / 2 - 6 * s + Math.sin(t * 1.8) * 3 + jitter;
-
-  // curved planet surface and launch towers, which drop away after lift-off
-  const ground = card - 8 + alt * 3.2, R = Math.max(W * 1.4, 900);
-  if (ground < H + 80) {
-    cx.save();
-    cx.shadowColor = "#bae6fd"; cx.shadowBlur = 40;
-    cx.fillStyle = linear(0, ground, 0, ground + 220, "#1f7a6d", "#0b2a3f");
-    cx.beginPath(); cx.arc(mid, ground + R, R, 0, 7); cx.fill();
-    cx.restore();
-    [-1, 1].forEach(d => {
-      const x = mid + d * 58 * s;
-      cx.strokeStyle = "#1e2450"; cx.lineWidth = 2.5 * s;
-      cx.beginPath(); cx.moveTo(x - 7 * s, ground + 3); cx.lineTo(x, ground - 85 * s); cx.lineTo(x + 7 * s, ground + 3);
-      for (let i = 1; i < 6; i++) { const w = 7 * s * (1 - i / 6), ly = ground - i * 14 * s; cx.moveTo(x - w, ly); cx.lineTo(x + w, ly); }
-      cx.stroke();
-      glow(x, ground - 86 * s, 9 * s, "#fb7185");
-    });
+  if (playing) {
+    elapsed += dt;
+    if (elapsed >= nextWave) wave();
   }
-  rocket(mid, y, s, t);
-
-  if (!calm && Math.random() < (boost > 0 ? 1 : .2)) sparkPair(rand(1, 8), y + 60 * s, rand(4, 40), rand(90, 260), rand(.4, .9), boost > 0 ? "#ffd27a" : "#ffffff", rand(1.5, 4) * s);
-  sparks = sparks.filter(q => (q.life -= dt) > 0);
-  sparks.forEach(q => { q.x += q.vx * dt; q.y += q.vy * dt; cx.globalAlpha = q.life / q.max; cx.fillStyle = q.colour; cx.beginPath(); cx.arc(mid + q.x, q.y, q.size, 0, 7); cx.fill(); });
+  for (const o of [...things]) {
+    o.vy += o.g * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.rot += o.spin * dt;
+    cx.save(); cx.translate(o.x, o.y); cx.rotate(o.rot);
+    o.mine ? mine(o.r, t) : crystal(o.r, o.sides, o.colour);
+    cx.restore();
+    if (o.y > H + o.r * 2 && o.vy > 0) {
+      things.splice(things.indexOf(o), 1);
+      if (!o.mine && playing) { lives--; combo = 0; say("Missed", o.x, H - 70, "#cbd5e1", 26); tone(220, .25, "sine", .1, 110); hud(); if (lives <= 0) end(); }
+    }
+  }
+  halves = halves.filter(h => h.y < H + 200);
+  halves.forEach(h => {
+    h.vy += h.g * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.turn += h.d * dt * 2;
+    cx.save(); cx.translate(h.x, h.y); cx.rotate(h.angle + h.turn);
+    cx.beginPath(); cx.rect(-h.r * 2, h.d > 0 ? 0 : -h.r * 2, h.r * 4, h.r * 2); cx.clip();
+    cx.rotate(h.rot); crystal(h.r, h.sides, h.colour);
+    cx.restore();
+  });
+  bits = bits.filter(b => (b.life -= dt) > 0);
+  cx.lineCap = "round"; cx.lineWidth = 3;
+  bits.forEach(b => {
+    b.vy += 700 * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+    cx.globalAlpha = Math.min(1, b.life * 1.5); cx.strokeStyle = b.colour;
+    cx.beginPath(); cx.moveTo(b.x, b.y); cx.lineTo(b.x - b.vx * .03, b.y - b.vy * .03); cx.stroke();
+  });
   cx.globalAlpha = 1;
+
+  for (const id in blades) {
+    const blade = blades[id] = blades[id].filter(p => ms - p.t < 180);
+    if (!blade.length) { delete blades[id]; continue; }
+    cx.shadowColor = "#7dd3fc"; cx.shadowBlur = 18; cx.strokeStyle = "#fff";
+    for (let i = 1; i < blade.length; i++) {
+      cx.lineWidth = 1 + i / blade.length * 11;
+      cx.beginPath(); cx.moveTo(blade[i - 1].x, blade[i - 1].y); cx.lineTo(blade[i].x, blade[i].y); cx.stroke();
+    }
+    const tip = blade[blade.length - 1];
+    cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(tip.x, tip.y, 8, 0, 7); cx.fill();
+    cx.shadowBlur = 0;
+  }
+  words = words.filter(w => (w.t += dt) < .9);
+  cx.textAlign = "center";
+  words.forEach(w => {
+    cx.globalAlpha = Math.min(1, (.9 - w.t) * 3); cx.font = `700 ${w.size}px Grotesk, sans-serif`;
+    cx.shadowColor = "#000c"; cx.shadowBlur = 12; cx.fillStyle = w.colour;
+    cx.fillText(w.text, Math.max(90, Math.min(W - 90, w.x)), w.y - w.t * 60); cx.shadowBlur = 0;
+  });
+  cx.restore();
   requestAnimationFrame(frame);
 }
-
-function restart(el, name) { el.classList.remove(name); void el.offsetWidth; el.classList.add(name); }
-
-function fly(animate, hit) {
-  target = score() * KM;
-  if (!animate) { alt = target; return; }
-  if (!hit || calm) return;
-  boost = .9 + hit.tier * .3;
-  restart(document.body, "shake");
-  if (hit.tier >= 3) restart($("flash"), "on");
-  burst(document.querySelector("main").getBoundingClientRect().top - 60, TIERS[hit.tier][2], 14 + hit.tier * 10);
-}
-
-const screen = id => ["start", "play", "done"].forEach(s => $(s).hidden = s !== id);
-
-function ask() {
-  if (state.results.length >= PER_DAY) return finish();
-  screen("play");
-  const i = state.results.length;
-  pips();
-    $("question").textContent = set[i][0];
-  document.body.classList.remove("urgent"); $("form").hidden = false; $("reveal").hidden = true; $("msg").textContent = "";
-  $("answer").value = ""; $("answer").focus();
-  if (!state.deadline) { state.deadline = Date.now() + SECONDS * 1000; save(); }
-  clearInterval(timer);
-  timer = setInterval(clock, 100);
-  clock();
-}
-
-function clock() {
-  const left = Math.max(0, state.deadline - Date.now());
-  $("secs").textContent = Math.ceil(left / 1000);
-  $("fuse").firstElementChild.style.width = left / (SECONDS * 10) + "%";
-  $("play").classList.toggle("urgent", left < 5000);
-  if (!left) answer(null);
-}
-
-function answer(hit) {
-  clearInterval(timer);
-  state.results.push(hit ? {tier: hit.tier, name: hit.name} : {tier: -1, name: ""});
-  state.deadline = 0; save(); pips();
-  $("form").hidden = true; $("reveal").hidden = false; $("msg").textContent = "";
-  $("gem").innerHTML = gem(hit ? hit.tier : 5);
-  $("tier").textContent = hit ? TIERS[hit.tier][0] : "Out of time";
-  $("gain").textContent = hit ? `"${hit.name}" climbs ${TIERS[hit.tier][1] * KM} km` : "No height gained this round.";
-  $("next").textContent = state.results.length < PER_DAY ? "Next question" : "See results";
-  $("next").focus();
-  $("play").classList.remove("urgent");
-  fly(true, hit);
-  FX.answer(hit, state.results, TIERS);
-}
-
-function finish() {
-  screen("done");
-  $("total").textContent = `${score()}/${PER_DAY * 100} points · ${score() * KM} km`;
-  $("summary").replaceChildren(...state.results.map((r, i) => {
-    const li = document.createElement("li");
-    li.innerHTML = gem(r.tier < 0 ? 5 : r.tier) + "<span><small></small><span></span></span><b></b>";
-    li.style.animationDelay = i * .12 + "s";
-    li.querySelector("small").textContent = set[i][0];
-    li.querySelector("span span").textContent = r.name || "no answer";
-    li.querySelector("b").textContent = r.tier < 0 ? "0" : TIERS[r.tier][1];
-    return li;
-  }));
-  FX.finale(score(), PER_DAY * 100);
-}
-
-$("legend").innerHTML = TIERS.map(([n, p, c], i) => `<li>${gem(i)}<span>${n}</span><span>${p}</span></li>`).join("");
-const pips = () => document.querySelector(".pips").replaceChildren(...Array.from({length: PER_DAY}, (_, i) => {
-  const li = document.createElement("li"), r = state.results[i];
-  if (r) li.style.background = r.tier < 0 ? "#94a3b8" : TIERS[r.tier][2];
-  else if (i === state.results.length) li.className = "now";
-  return li;
-}));
-$("go").onclick = () => { FX.launch(); state.started = true; save(); ask(); };
-$("next").onclick = ask;
-$("form").onsubmit = e => {
-  e.preventDefault();
-  if (Date.now() >= state.deadline) return answer(null);
-  const hit = match(set[state.results.length], $("answer").value);
-  if (hit) return answer(hit);
-  FX.miss();
-  $("msg").textContent = "Not on the list. Try another.";
-};
-$("share").onclick = async () => {
-  const text = `Sky High ${day + 1}: ${score()}/700\n` + state.results.map(r => r.tier < 0 ? "⬛" : ["⚪","🟢","🔵","🟣","🟠"][r.tier]).join("");
-  try { await navigator.clipboard.writeText(text); $("share").textContent = "Copied"; }
-  catch { prompt("Copy your result", text); }
-};
-$("again").onclick = () => { try { localStorage.removeItem(KEY); } catch {} location.reload(); };
-
-fly(false);
 requestAnimationFrame(frame);
-if (state.results.length >= PER_DAY) finish(); else if (state.started) ask();
+
+// ---------- input ----------
+["pointermove", "pointerdown"].forEach(type => cv.addEventListener(type, e => { if (mode === "mouse") move("mouse", e.clientX, e.clientY); }));
+
+let tracking = null;
+// turns a point in the video frame into a mirrored point on screen
+function toScreen(p) {
+  const s = Math.max(W / cam.videoWidth, H / cam.videoHeight), w = cam.videoWidth * s, h = cam.videoHeight * s;
+  return {x: W - ((W - w) / 2 + p.x * w), y: (H - h) / 2 + p.y * h};
+}
+
+async function openCamera() {
+  const stream = await navigator.mediaDevices.getUserMedia({video: {width: 640, height: 480, facingMode: "user"}, audio: false});
+  try {
+    cam.srcObject = stream; await cam.play();
+    const hands = new Hands({locateFile: file => "vendor/" + file});
+    hands.setOptions({maxNumHands: 2, modelComplexity: 0, minDetectionConfidence: .6, minTrackingConfidence: .5});
+    hands.onResults(res => (res.multiHandLandmarks || []).forEach((marks, i) => {
+      const label = res.multiHandedness?.[i]?.label || i, p = toScreen(marks[8]);   // 8 = index fingertip
+      move("hand-" + label, p.x, p.y);
+    }));
+    await hands.initialize();
+    await hands.send({image: cam});
+    let busy = false;
+    const read = async () => {
+      if (!busy && cam.readyState >= 2) { busy = true; try { await hands.send({image: cam}); } finally { busy = false; } }
+      requestAnimationFrame(read);
+    };
+    read();
+    cam.classList.add("on");
+    return hands;
+  } catch (error) { stream.getTracks().forEach(track => track.stop()); throw error; }
+}
+
+$("camera").onclick = async () => {
+  if (!tracking) {
+    $("camera").disabled = $("mouse").disabled = true; $("camera").textContent = "Starting camera…";
+    try { tracking = await openCamera(); }
+    catch (error) {
+      console.warn(error);
+      $("note").textContent = error.name === "NotAllowedError" ? "Camera access was blocked. Allow it in the address bar, or play with the mouse." : "The camera or hand tracking could not start. You can play with the mouse.";
+      $("camera").textContent = "Try camera again";
+      return;
+    } finally { $("camera").disabled = $("mouse").disabled = false; }
+  }
+  mode = "camera"; blades = {}; start();
+};
+$("mouse").onclick = () => { mode = "mouse"; blades = {}; start(); };

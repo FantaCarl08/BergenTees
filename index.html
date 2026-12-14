@@ -3,50 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sky High · daily launch</title>
+<title>Prism Slash</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<canvas id="sky" aria-hidden="true"></canvas>
-<div id="flash" aria-hidden="true"></div>
-<canvas id="fx" aria-hidden="true"></canvas>
-<header><h1>SKY HIGH</h1><div class="hud"><span id="alt">0 km</span><button id="mute" type="button">Sound on</button></div></header>
-<main>
-  <section id="start" class="card">
-    <h2>Fly higher than the obvious</h2>
-    <p>7 questions · 25 seconds each<br>Rarer answers climb higher</p>
-    <ul id="legend"></ul>
-    <button id="go">Launch</button>
-  </section>
-
-  <section id="play" class="card" hidden>
-    <ol class="pips"></ol>
-    <div id="secs"></div>
-    <div id="fuse"><i></i></div>
-    <h2 id="question"></h2>
-    <form id="form" autocomplete="off">
-      <input id="answer" placeholder="Type one answer" aria-label="Your answer" spellcheck="false">
-      <button>Submit</button>
-    </form>
-    <p id="msg" role="status"></p>
-    <div id="reveal" hidden>
-      <div id="gem"></div>
-      <h3 id="tier"></h3>
-      <p id="gain"></p>
-      <button id="next">Next</button>
-    </div>
-  </section>
-
-  <section id="done" class="card" hidden>
-    <h2>Mission complete</h2>
-    <p id="total"></p>
-    <ol id="summary"></ol>
-    <div class="buttons"><button id="share">Share</button><button id="again">Play again</button></div>
-  </section>
+<video id="cam" playsinline muted></video>
+<canvas id="game"></canvas>
+<header id="hud" hidden>
+  <div><small>BEST</small><b id="best">0</b></div>
+  <div class="main"><small>SCORE</small><b id="score">0</b></div>
+  <div><small>LIVES</small><b id="lives"></b></div>
+</header>
+<main id="menu" class="card">
+  <h1>PRISM SLASH</h1>
+  <p id="info">Slice the crystals with your index finger.<br>Don't touch the spiked mines.</p>
+  <button id="camera">Play with camera</button>
+  <button id="mouse" class="ghost">Play with mouse or touch</button>
+  <p class="small" id="note">The video is processed on your device. Nothing is recorded or uploaded.</p>
 </main>
-<script src="questions.js"></script>
-<script src="fx.js"></script>
+<button id="mute" type="button">Sound on</button>
+<script src="vendor/hands.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
