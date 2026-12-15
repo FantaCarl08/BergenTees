@@ -1,2 +1,0 @@
-Files in this folder are from @mediapipe/hands 0.4.1675469240 by Google, licensed under the Apache License 2.0.
-https://www.apache.org/licenses/LICENSE-2.0

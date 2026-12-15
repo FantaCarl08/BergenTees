@@ -1,5 +1,4 @@
-# Prism Slash
-Slice glowing crystals with your index finger, tracked by the webcam, or with the mouse. Avoid the spiked mines.
+# Define it
+A vocabulary game: you get a hard English word, write what you think it means, then mark yourself against the real meaning. Optional hint shows the word in a sentence, and Listen reads it aloud with the browser's built-in speech.
 
-The camera needs https or localhost. To run locally: `python3 -m http.server`, then open http://localhost:8000.
-Hand tracking: MediaPipe Hands (see `vendor/NOTICE.txt`). Font: Space Grotesk (see `FONT-LICENSE.txt`).
+To run locally: `python3 -m http.server`, then open http://localhost:8000.
