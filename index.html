@@ -1,39 +1,11 @@
 <!doctype html>
-<html lang="no"><meta charset="utf-8">
+<html lang="no">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>B-Town – Bergen</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<style>
-*{box-sizing:border-box}body{margin:0;background:#e6edef;color:#121212;font:19px/1.34 "Times New Roman",serif}canvas{position:fixed;inset:0;width:100%;height:100%;z-index:-1}main{min-height:100dvh;display:grid;align-items:center;padding:25px max(5vw,18px) 53px}article{background:white;border:2px solid #141414;padding:clamp(20px,3vw,38px);max-width:410px}h1{font-size:57px;font-weight:400;letter-spacing:-3px;margin:0;line-height:1}header{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #aaa;padding-bottom:15px}small{display:block;color:#414141;font:14px/1.45 Arial}p{margin:22px 0}a{color:inherit}article a{display:block;padding:11px;background:#f4f4f4;border:1px solid black;text-align:center;text-decoration:none;margin-bottom:13px}article a:hover{background:#e7e7e7}footer{position:fixed;bottom:10px;right:10px;background:#fff;font-size:14px;padding:3px 7px}
-</style>
-<canvas aria-hidden="true"></canvas>
-<main><article>
-<header><h1>B-Town</h1><i>Bergen</i></header>
-<p>Kjøp din første butikk med 500 000 spillkroner. Alle spiller på samme kart, og hver butikk kan bare ha én eier.</p>
-<p>Har noen kjøpt favorittstedet ditt? Legg inn et bud og se hva de svarer.</p>
-<a target="_top" href="https://btown-bergen-online.blondcraft128.chatgpt.site/signin-with-chatgpt?return_to=%2F">Logg inn med ChatGPT</a>
-<small>Du velger et spillernavn ved første innlogging. Andre spillere ser navnet og butikkene dine. Bud er private mellom kjøper og selger.</small>
-</article></main>
-<footer><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-bidragsytere</a></footer>
-<script>
-fetch('bergen.json').then(r=>r.json()).then(([d,points])=>{
- const canvas=document.querySelector('canvas'),c=canvas.getContext('2d')
- function show(){
-  const w=innerWidth,h=innerHeight,r=Math.min(devicePixelRatio,2)
-  canvas.width=w*r;canvas.height=h*r
-  const z=Math.max(w/1850,h/1450),ox=w*.59-580*z,oy=h*.42-865*z
-  c.scale(r,r);c.translate(ox,oy);c.scale(z,z)
-  function draw(k,f,l){const p=new Path2D()
-   for(const line of d[k]){p.moveTo(line[0],line[1]);for(let i=2;i<line.length;i+=2)p.lineTo(line[i],line[i+1])}
-   if(l){c.lineWidth=l/z;c.strokeStyle=f;c.stroke(p)}else{c.fillStyle=f;c.fill(p)}return p
-  }
-  draw('sea','#dbe6eb');c.clip(draw('boundary','white'));draw('road','#e5e5e5',1.5);draw('main','#d2d2d2',2.5);draw('water','#dbe6eb')
-  const dots=[]
-  for(const [,,x,y] of points){
-   if(dots.some(p=>Math.hypot(x-p[0],y-p[1])*z<90))continue
-   dots.push([x,y]);c.beginPath();c.arc(x,y,8/z,0,7);c.fillStyle='#a3a3a3';c.fill()
-  }
- }
- onresize=show;show()
-})
-</script></html>
+<meta http-equiv="refresh" content="0;url=https://btown-bergen-online.blondcraft128.chatgpt.site/">
+<style>body{max-width:440px;margin:14vh auto;padding:25px;font:19px/1.4 Georgia,serif;background:#f4f2e9;color:#223c33}h1{font-weight:400}a{color:inherit}</style>
+<h1>B-Town</h1>
+<p><a target="_top" href="https://btown-bergen-online.blondcraft128.chatgpt.site/">Åpne B-Town og logg inn med brukernavn og passord</a></p>
+</html>

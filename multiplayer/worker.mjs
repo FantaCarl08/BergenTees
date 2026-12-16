@@ -30,14 +30,7 @@ async function market(db,key,body,now){
  init()
  const sql=(s,...a)=>a.length?db.prepare(s).bind(...a):db.prepare(s)
  const me=await sql('SELECT * FROM players WHERE identity_key=?',key).first()
- if(!me){
-  if(!body)return {register:true}
-  check(body.action==='join','Velg et spillernavn først.')
-  const name=String(body.name||'').trim().normalize('NFC')
-  check(/^[A-Za-zÆØÅæøå0-9_-]{3,18}$/.test(name),'Bruk 3–18 bokstaver, tall, bindestrek eller understrek.')
-  await sql("INSERT INTO players(identity_key,name,name_key,cash,saved,missions) VALUES(?,?,?,500000,?,'[0,0,0,0]')",key,name,name.toLowerCase(),now).run()
-  return market(db,key,null,now)
- }
+ check(me,'Finner ikke spilleren.')
  const pid=me.id
  // This read batch is one consistent snapshot. A competing writer must claim the same next revision.
  const [{results:[{head}]},{results:[current]},{results:shops},{results:deals}]=await db.batch([
@@ -121,24 +114,28 @@ async function market(db,key,body,now){
 export default {
  async fetch(req,env){
   const url=new URL(req.url),path=url.pathname
-  const key=req.headers.get('oai-authenticated-user-id')
-  const authed=!!key&&!!req.headers.get('oai-authenticated-user-email')
-  if(path==='/api'){
-   if(!authed)return json({error:'Logg inn for å spille.'},401)
-   if(!['GET','POST'].includes(req.method))return json({},405)
+  const now=Math.floor(Date.now()/1000)
+  if(path==='/auth'||path==='/api'){
+   if(req.method!=='POST'&&!(path==='/api'&&req.method==='GET'))return json({},405)
    let body=null
    if(req.method==='POST'){
-    if(req.headers.get('origin')!==url.origin||!req.headers.get('content-type')?.startsWith('application/json'))return json({},403)
-    try{const raw=await req.text();if(raw.length>1000)return json({},413);body=JSON.parse(raw);if(!body?.action)return json({},400)}catch{return json({},400)}
+    if(req.headers.get('origin')!==url.origin||req.headers.get('content-type')?.split(';')[0]!=='application/json')return json({},403)
+    try{const raw=await req.text();if(raw.length>1200)return json({},413);body=JSON.parse(raw);if(!body?.action)return json({},400)}catch{return json({},400)}
    }
-   try{return json(await market(env.DB,key,body,Math.floor(Date.now()/1000)))}
+   try{
+    if(path==='/auth')return await authenticate(req,env.DB,now,body)
+    const key=await playerKey(req,env.DB,now)
+    if(!key)return json({error:'Logg inn for å spille.'},401)
+    return json(await market(env.DB,key,body,now))
+   }
    catch(e){
     if(e instanceof Invalid)return json({error:e.message},409)
-    if(/UNIQUE constraint failed/.test(e.message))return json({error:body?.action==='join'?'Navnet er opptatt. Velg et annet.':'En annen handel ble gjennomført først. Prøv igjen.'},409)
+    if(/UNIQUE constraint failed/.test(e.message))return json({error:'En annen handel ble gjennomført først. Prøv igjen.'},409)
     console.error('Storage failure',e.name)
-    return json({error:'Får ikke kontakt med markedet nå. Prøv igjen.'},503)
+    return json({error:'Får ikke kontakt med spillet nå. Prøv igjen.'},503)
    }
   }
+  const authed=(path==='/'||path==='/index.html')&&await playerKey(req,env.DB,now)
   const asset=path==='/'||path==='/index.html'?(authed?'index.html':'login.html'):path.slice(1)
   if(!Object.hasOwn(files,asset)||asset==='index.html'&&!authed)return new Response('Ikke funnet',{status:404})
   const mime={'js':'text/javascript','json':'application/json','html':'text/html','svg':'image/svg+xml'}[asset.split('.').pop()]

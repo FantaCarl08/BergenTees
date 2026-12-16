@@ -54,8 +54,8 @@ input[type=checkbox]{height:16px;width:16px;margin:0}
 footer .row{background:white;border:var(--line);width:max-content;gap:0}
 footer button{border:none;background:white;padding:0;width:38px;height:37px;font:21px Arial}
 footer button+button{border-left:1px solid #777}
-footer #home,footer #overview{width:auto;padding:0 12px;font:16px "Times New Roman",serif}
-footer a{display:inline-block;font-size:14px;background:#fff;color:#333;margin-top:5px;padding:1px 3px;text-decoration:none}
+footer #home,footer #overview,footer #hills{width:auto;padding:0 12px;font:16px "Times New Roman",serif}
+footer a{color:inherit;text-decoration:none}footer a:hover{text-decoration:underline}#hills svg{vertical-align:-3px}footer .credits{display:inline-block;font-size:14px;background:#fff;color:#333;margin-top:5px;padding:1px 3px;text-decoration:none}
 dialog{position:fixed;inset:var(--edge) var(--edge) auto auto;margin:0;width:min(415px,100vw - 2 * var(--edge));max-height:calc(100dvh - 2 * var(--edge));color:#111;font-size:18px;overscroll-behavior:contain}
 dialog::backdrop{background:#00000009}
 #directory[open]{display:flex;flex-direction:column;gap:14px;height:calc(100dvh - 2 * var(--edge))}
@@ -88,12 +88,12 @@ dialog::backdrop{background:#00000009}
  main:has(.right.open) .left,main:has(.right.open) #toggle{visibility:hidden}
  #options #tools{display:block;position:static;border:0;padding:12px 0 0;margin-top:12px;width:auto;border-top:1px solid #bbb}
  footer{display:flex;flex-direction:column;gap:7px;pointer-events:none}
- footer a,footer .row{pointer-events:auto}
- footer a{font-size:12px;position:fixed;right:0;bottom:0;margin:0}
+ footer .credits,footer .row{pointer-events:auto}
+ footer .credits{font-size:12px;position:fixed;right:0;bottom:0;margin:0}
  footer .row{flex-direction:column}
  footer button{width:38px;height:38px}
  footer button+button{border:none;border-top:1px solid #999}
- footer #home,footer #overview{width:38px;font-size:0;padding:0}
+ footer #home,footer #overview,footer #hills{width:38px;font-size:0;padding:0}
  footer #overview::after{content:'⛶';font:21px Arial}
  footer #home::after{content:'◎';font:24px Arial}
  .right:not(.open){bottom:23px;width:min(270px,100vw - 72px)}
@@ -145,19 +145,24 @@ dialog::backdrop{background:#00000009}
 #exchange article p{margin:5px 0}#exchange article small{overflow-wrap:anywhere}
 #exchange .actions{margin-bottom:2px}
 #bids.new{color:#104d9d;font-weight:bold}
-input[type=number],#nickname{font:17px Arial;min-width:0;width:100%;margin:8px 0;padding:9px}
-#join{margin:auto;inset:0;height:fit-content;padding:25px;max-width:390px}
-#join h1{margin-bottom:20px}#join::backdrop{background:#fff9}
+input[type=number]{font:17px Arial;min-width:0;width:100%;margin:8px 0;padding:9px}
 #sync{display:block;margin-top:8px}#message{color:#8b310e}
 #intro p{line-height:1.35}#actionsError{margin:6px 0;color:#903211}
 #session{border-top:1px solid #bbb;margin-top:11px;padding-top:10px}
 #session a{white-space:nowrap}
 @media(max-width:760px){#day{font-size:12px}#next{font-size:14px}.right:not(.open):has(#detail:not([hidden])){max-height:calc(100% - 205px)}}
 @media(max-height:480px){.right:not(.open):has(#detail:not([hidden])){max-height:calc(100% - 85px)}}
+/* In the mountain overview keep the peaks clear of the trading panels. */
+.panorama .right:not(.open),.panorama>#tools{visibility:hidden}
+@media(max-width:760px){.panorama .left{visibility:hidden}}
+@media(max-height:530px) and (max-width:760px){
+ footer .row{flex-direction:row}
+ footer button+button{border:none;border-left:1px solid #999}
+}
 </style>
 <main>
 <div id="frame">
-<canvas aria-label="Kart over Bergen sentrum. Velg en butikk på kartet eller i butikklisten."></canvas>
+<canvas aria-label="Kart over Bergen og de sju byfjellene. Velg en butikk på kartet eller i butikklisten."></canvas>
 <div id="route" hidden aria-hidden="true">
 <svg id="ferry" viewBox="-31 -10 48 20">
 <path stroke="white" fill="none" stroke-width="1.6" d="M-30-8l19 5M-26 0h17M-30 8l19-5"/>
@@ -184,7 +189,7 @@ input[type=number],#nickname{font:17px Arial;min-width:0;width:100%;margin:8px 0
 <div id="options">
 <nav><button class="link" id="sales">Marked</button><button class="link" id="bids">Bud</button></nav>
 <nav><button id="market" class="link">Alle butikker</button><button id="mine" class="link">Mine butikker (<span id="count">0</span>)</button></nav>
-<nav><button class="link" id="goals">Oppdrag (0/4)</button><button id="help" class="link">Spilleregler</button></nav><nav id="session"><small>Felles spill</small><a target="_top" class="logout" href="/signout-with-chatgpt?return_to=%2F">Logg ut</a></nav>
+<nav><button class="link" id="goals">Oppdrag (0/4)</button><button id="help" class="link">Spilleregler</button></nav><nav id="session"><small>Felles spill</small><button class="logout link" id="logout">Logg ut</button></nav>
 </div>
 <div id="intro"><span id="tip" hidden></span><p>Velg en butikk for å kjøpe eller gi bud.<br><span class="mouse">Zoom med musehjulet.</span><span class="touch">Zoom med to fingre.</span></p></div>
 <section id="detail" hidden></section>
@@ -194,14 +199,11 @@ input[type=number],#nickname{font:17px Arial;min-width:0;width:100%;margin:8px 0
 <label><input type="checkbox" id="names">Vis gatenavn</label>
 </section>
 <footer>
-<div class="row"><button id="plus" aria-label="Zoom inn">+</button><button id="minus" aria-label="Zoom ut">−</button><button id="home" aria-label="Vis sentrum">Vis sentrum</button><button id="overview" aria-label="Hele kartet" title="Vis hele spillområdet">Hele kartet</button></div>
-<a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap-bidragsytere</a>
+<div class="row"><button id="plus" aria-label="Zoom inn">+</button><button id="minus" aria-label="Zoom ut">−</button><button id="home" aria-label="Vis sentrum">Vis sentrum</button><button id="overview" aria-label="Hele kartet" title="Vis hele spillområdet">Hele kartet</button><button id="hills" aria-label="Byfjellene" title="Vis de sju byfjellene"><svg aria-hidden="true" width="22" height="17" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="m1 16 7-11 3 5 5-8 7 14H1Zm7 0 3-6m2-3 3 2 2-3"/></svg> Byfjellene</button></div>
+<div class="credits"><a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap</a> · <a href="https://www.kartverket.no/" target="_blank">© Kartverket</a> · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank">Mapzen</a></div>
 </footer>
 </main>
-<dialog id="join"><h1>B-Town</h1><form id="create"><p>Velg et spillernavn som andre kan se. Du starter med 500 000 spillkroner.</p>
-<label for="nickname">Spillernavn</label><input id="nickname" autocomplete="off" minlength="3" maxlength="18" required>
-<small>3–18 bokstaver, tall, bindestrek eller understrek. Navnet er permanent.</small><p id="message" role="status"></p>
-<div class="row"><button>Start spillet</button><a target="_top" href="/signout-with-chatgpt?return_to=%2F">Logg ut</a></div></form></dialog>
+
 <dialog id="exchange"></dialog>
 <dialog id="missions"></dialog>
 <dialog id="rules"></dialog>
@@ -212,4 +214,5 @@ input[type=number],#nickname{font:17px Arial;min-width:0;width:100%;margin:8px 0
 <select id="sort" aria-label="Sorter etter"><option>Anbefalt</option><option>Lavest pris</option><option>Høyest inntekt</option><option>Navn</option></select></div>
 <div id="total"></div><div id="list"></div>
 </dialog>
+<script src="terrain.js"></script>
 <script src="game.js"></script></html>

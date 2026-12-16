@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import worker from './dist/server/index.js'
 const sql=new DatabaseSync(':memory:')
 sql.exec(read('drizzle/0000_market.sql','utf8'))
+sql.exec("INSERT INTO players VALUES(42,'previous','Frida','frida',310000,0,'[2,0,0,0]')")
+sql.exec(read('drizzle/0001_accounts.sql','utf8'))
 const db={prepare(text){
  const stmt=sql.prepare(text)
  return {args:[],bind(...args){this.args=args;return this},first(){return stmt.get(...this.args)},run(){return stmt.run(...this.args)},rows(){return {results:stmt.all(...this.args)}}}
@@ -12,9 +14,24 @@ const db={prepare(text){
  try{const r=list.map(x=>x.rows());sql.exec('COMMIT');return r}
  catch(e){sql.exec('ROLLBACK');throw e}
 }}
-export async function api(k,body,path='/api'){
- const headers=k?{'oai-authenticated-user-id':k,'oai-authenticated-user-email':k+'@example.test'}:{}
- return worker.fetch(new Request('https://game.test'+path,{method:body?'POST':'GET',headers:{...headers,origin:'https://game.test','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined}),{DB:db})
+const now=Date.now()
+Date.now=()=>now
+const cookies=new Map()
+const password=crypto.randomUUID()
+async function api(k,body,path='/api',extra={}){
+ const headers={origin:'https://game.test','Content-Type':'application/json',...extra}
+ if(cookies.has(k))headers.cookie=cookies.get(k)
+ return worker.fetch(new Request('https://game.test'+path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined}),{DB:db})
+}
+async function auth(name,action='register',expected=200,secret=password,headers={}){
+ const r=await api(name,{name,action,password:secret},'/auth',headers)
+ assert.equal(r.status,expected,action)
+ if(r.ok){
+  const header=r.headers.get('set-cookie')
+  assert.match(header,/^__Host-btown=.*; Path=\/; Secure; HttpOnly; SameSite=Lax;/)
+  if(action==='logout')cookies.delete(name)
+  else cookies.set(name,header.split(';')[0])
+ }
 }
 async function go(k,body,status=200){
  const r=await api(k,body),data=await r.json()
@@ -22,8 +39,37 @@ async function go(k,body,status=200){
 }
 if(process.argv[1].endsWith('test.mjs')){
  await go('',null,401)
- for(const name of ['Eva','Simen','Kåre'])await go(name,{action:'join',name})
- await go('q',{action:'join',name:'eva'},409)
+ const previous={'oai-authenticated-user-id':'previous','oai-authenticated-user-email':'test@example.test'}
+ assert.equal((await api('',null,'/api',previous)).status,401)
+ assert.match(await (await api('',null,'/')).text(),/Opprett konto/)
+ await auth('Frida','register',409)
+ await auth('Frida','transfer',403)
+ await auth('Frida','transfer',403,password,{...previous,'oai-authenticated-user-id':'other'})
+ await auth('Frida','transfer',200,password,previous)
+ await auth('Frida','transfer',403,password,previous)
+ const frida=(await go('Frida')).self
+ assert.equal(frida.id,42);assert.equal(frida.cash,310000);assert.equal(frida.missions[0],2)
+ await auth('Frida','logout')
+ await auth('frida','login')
+ assert.equal((await go('frida')).self.id,42)
+ await auth('Kari','register',400,'short')
+ await auth('Kari','register',403,password,{origin:'https://other.test'})
+ await auth('Kari')
+ const old=cookies.get('Kari')
+ assert.match(await (await api('Kari',null,'/')).text(),/Byfjellene/)
+ await auth('Kari','logout')
+ assert.equal((await api('',null,'/api',{cookie:old})).status,401)
+ await auth('Kari','login',401,crypto.randomUUID())
+ await auth('Kari','login')
+ sql.exec('UPDATE sessions SET expires=0')
+ await go('Kari',null,401)
+ for(let i=0;i<13;i++)await auth('Testkonto','login',i===12?429:401)
+ for(const name of ['Eva','Simen','Kåre'])await auth(name)
+ await auth('eva','register',409)
+ assert.equal(sql.prepare("SELECT count(*) AS n FROM passwords WHERE verifier=?").get(password).n,0)
+ assert.equal(sql.prepare('SELECT count(DISTINCT salt) AS n FROM passwords').get().n,5)
+ assert.equal(sql.prepare('SELECT count(DISTINCT verifier) AS n FROM passwords').get().n,5)
+ console.log('OK: private sessions, logout, expiration, cross-site rejection, throttling, unique salts, old-account transfer')
  const id='n290608131',buy={action:'buy',id,rev:0}
  let responses=await Promise.all([api('Eva',buy),api('Simen',buy)])
  assert.equal(responses.filter(r=>r.ok).length,1)

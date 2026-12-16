@@ -29,11 +29,9 @@ async function sync(body=null,success=''){
   const data=await r.json()
   if(!r.ok){
    warn(data.error||'Handelen kunne ikke fullføres.')
-   if(r.status===409&&body?.action!=='join')setTimeout(()=>sync(),100)
+   if(r.status===409)setTimeout(()=>sync(),100)
    return
   }
-  if(data.register){if(!$('#join').open)$('#join').showModal();return}
-  if($('#join').open)$('#join').close()
   const prior=state
   state=data.self;deals=data.deals;titles=new Map(data.shops.map(t=>[t.id,t]))
   if(body){
@@ -71,8 +69,15 @@ function refresh(){
  visible=shops.slice().sort((a,b)=>priority(a)-priority(b)||a.rank-b.rank)
  render();detail()
 }
-$('#create').onsubmit=e=>{e.preventDefault();sync({action:'join',name:$('#nickname').value},'Velkommen til B-Town!')}
-$('#join').oncancel=e=>e.preventDefault()
+$('#logout').onclick=async()=>{
+ const button=$('#logout')
+ button.disabled=true
+ try{
+  const result=await fetch('/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout'})})
+  if(!result.ok)throw Error()
+  location.replace('/')
+ }catch{button.disabled=false;notice('Kunne ikke logge ut. Prøv igjen.')}
+}
 $('#next').onclick=()=>state.rate?sync({action:'collect'},'Inntekten er sikret.'):directory(false)
 $('#goals').onclick=missions
 function claim(quest){sync({action:'claim',quest},'Bonus hentet!')}
@@ -258,7 +263,7 @@ $('#mobileClose button').onclick=()=>setMenu(false)
 for(const el of document.querySelectorAll('dialog')){
  el.addEventListener('click',e=>{
   const r=el.getBoundingClientRect()
-  if(el.id!=='join'&&e.target===el&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))el.close()
+  if(e.target===el&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))el.close()
  })
 }
 // The overview fits the whole shoreline between or below the side controls.
@@ -275,24 +280,34 @@ function measureOverview(){
  if(across>.11)return {x:470,z:across,y:1000+(my-(top+bottom)/2)/across}
  return {x:470,z:Math.min((W-24)/2140,(H-24)/2000),y:1000}
 }
-function minZoom(){return overview.z}
+function minZoom(){
+ return Math.max(.015,Math.min((W-(W<600?74:140))/7984,(H-156)/5595))
+}
+function wideView(){
+ return zoom < Math.max(minZoom()+.0001,Math.min(.17,overview.z-.0001))
+}
+function showHills(){
+ setMenu(false);sel=null;detail()
+ moveCamera(140,1884,minZoom(),520)
+}
+$('#hills').onclick=showHills
 function showAll(){
  setMenu(false);sel=null;detail()
  overview=measureOverview()
  moveCamera(overview.x,overview.y,overview.z,420)
 }
 $('#overview').onclick=showAll
-function startZoom(){return Math.max(W/1380,H/1380)}
-function home(){setMenu(false);moveCamera(698,935,startZoom())}
+function startZoom(){return mobile()?Math.max(W/1530,H/1570):Math.max(W/3040,H/2240)}
+function home(){setMenu(false);moveCamera(mobile()?698:810,935,startZoom())}
 function keepInView(s,focus){
  const x=mx+(s.x-cx)*zoom,y=my+(s.y-cy)*zoom
- const z=focus?Math.max(zoom,1.6):zoom
+ const z=focus?Math.max(zoom,1.6):wideView()?startZoom():zoom
  const panels=Array.from(document.querySelectorAll('.left,.right,footer,main>#tools,#toggle'))
   .map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height)
  function clear(a,b){
   return !panels.some(r=>a>r.left-23&&a<r.right+23&&b>r.top-23&&b<r.bottom+23)
  }
- if(!focus&&clear(x,y)){pulse(s);return}
+ if(!focus&&!wideView()&&clear(x,y)){pulse(s);return}
  // Choose a point close to the center that leaves the selected shop visible.
  let best=Infinity,tx=mx,ty=my
  for(let a=18;a<W-18;a+=14){
@@ -309,12 +324,13 @@ function keepInView(s,focus){
 function resize(){
  if(W===canvas.clientWidth&&H===canvas.clientHeight)return
  const atHome=!zoom||Math.abs(zoom-startZoom())<.01
+ const wasHills=zoom&&Math.abs(zoom-minZoom())<.0001
  const wasOverview=overview&&Math.abs(zoom-overview.z)<.0001
  setMenu(false)
  if(mobile())$('#options').append(tools)
  else menu.after(tools)
  W=canvas.clientWidth;H=canvas.clientHeight;dpr=Math.min(2,devicePixelRatio)
- canvas.width=W*dpr;canvas.height=H*dpr;mx=W/2;my=H/2;halt();overview=measureOverview();if(wasOverview){cx=overview.x;cy=overview.y;zoom=overview.z}else if(!zoom){cx=698;cy=935}zoom=atHome?startZoom():Math.max(zoom,minZoom());bound();if(sel)keepInView(sel,false)
+ canvas.width=W*dpr;canvas.height=H*dpr;mx=W/2;my=H/2;halt();overview=measureOverview();if(wasHills){cx=140;cy=1884;zoom=minZoom()}else if(wasOverview){cx=overview.x;cy=overview.y;zoom=overview.z}else if(!zoom){cx=mobile()?698:810;cy=935}zoom=atHome?startZoom():Math.max(zoom,minZoom());bound();if(sel)keepInView(sel,false)
 }
 function label(n,x,y,font,col,angle=0,bg='white'){
  c.save();c.translate(x,y);c.rotate(angle);c.textAlign='center';c.textBaseline='middle';c.font=font;c.lineWidth=4;c.strokeStyle=bg;c.strokeText(n,0,0);c.fillStyle=col;c.fillText(n,0,0);c.restore()
@@ -324,28 +340,39 @@ function render(){
  $('#tip').hidden=true
  let ox=mx-cx*zoom,oy=my-cy*zoom
  const boat=$('#route')
- boat.hidden=false
+ const wide=wideView()
+ $('main').classList.toggle('panorama',wide&&!sel)
+ boat.hidden=wide||zoom<.18
  boat.style.transform='translate('+(ox+130*zoom)+'px,'+(oy+453*zoom)+'px) rotate(36.87deg)'
  boat.style.setProperty('--reach',(562.5*zoom)+'px')
- c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#eeefed';c.fillRect(0,0,W,H)
+ c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=Hills.land;c.fillRect(0,0,W,H)
  c.save();c.translate(ox,oy);c.scale(zoom,zoom);c.lineJoin=c.lineCap='round'
  function layer(k,f,w){if(!paths[k])return;if(w){c.strokeStyle=f;c.lineWidth=w/zoom;c.stroke(paths[k])}else{c.fillStyle=f;c.fill(paths[k])}}
- const water='#dbe6eb'
- layer('sea',water)
+ const water=Hills.water
+ Hills.draw(c,zoom)
  layer('boundary','#fff')
  c.save();c.clip(paths.boundary)
- layer('park','#e5efdf')
+ layer('park','#d9e8ce');Hills.parks(c)
  layer('water',water);layer('pier','#fff')
  if(zoom>1.6)layer('building','#f5f5f5')
- layer('road','#e7e7e7',1.5);layer('main','#d2d2d2',2.5);c.restore()
- layer('boundary','#47535a',1.45)
+ if(zoom>=.21)layer('road','#e9e7e2',Math.min(1.7,zoom*3.3))
+ layer('main','#d5d1c8',Math.min(2.7,zoom*6));c.restore()
+ layer('boundary','#405550',zoom<.21?1:1.4)
  c.restore()
+ Hills.edges(c,ox,oy,zoom,W,H)
+ Hills.peaks(c,ox,oy,zoom,W,H)
+ if(wide){
+  hits=[]
+  label('Bergen',ox+310*zoom,oy+970*zoom,'bold '+(zoom<.08?15:20)+'px Georgia,serif','#293b42')
+  return
+ }
  const spaces=[]
  const names=[['Vågen',392,579,.69,true],['Bryggen',685,545],['Fisketorget',627,953],['Torgallmenningen',565,1128],['Nordnes',-135,653],['Nordnesparken',-531,343],['Nøstet',-103,1366],['Bergenhus',331,292],['Fjellsiden',1205,595],['Smålungeren',899,1403,-.55,true],['Nygård',625,1546]]
  for(const [n,a,b,angle=0,sea=false] of names){
   let x=a*zoom+ox,y=b*zoom+oy
   if(x<0||y<0||x>W||y>H||mobile()&&n==='Fisketorget'&&zoom<.52)continue
   if(n==='Nordnesparken'&&zoom<.68)continue
+  if(zoom<.19&&n!=='Bryggen'&&n!=='Nordnes')continue
   if(zoom<.36&&!['Nordnes','Bryggen','Torgallmenningen','Nygård','Fjellsiden'].includes(n))continue
   if(zoom<.23&&['Fjellsiden','Nygård'].includes(n))continue
   let fs=zoom<.36?13:mobile()?14:17
@@ -400,7 +427,7 @@ function moveCamera(x,y,z,duration=360){
 }
 function focusZoom(f,x=mx,y=my,duration=205){
  let n=Math.min(10,Math.max(minZoom(),(goalZoom??zoom)*f))
- if(n<=minZoom()+.00001){moveCamera(overview.x,overview.y,minZoom(),duration);return}
+ if(n<=minZoom()+.00001){moveCamera(140,1884,minZoom(),duration);return}
  moveCamera(cx+(x-mx)*(1/zoom-1/n),cy+(y-my)*(1/zoom-1/n),n,duration)
 }
 function drag(){
@@ -408,8 +435,9 @@ function drag(){
  dragFrame=requestAnimationFrame(()=>{dragFrame=0;bound()})
 }
 function bound(){
- cx=Math.max(-600,Math.min(1540,cx))
- cy=Math.max(0,Math.min(2000,cy))
+ const margin=Math.max(0,Math.min(1,(zoom/minZoom()-1)*1.5))
+ cx=140+Math.max(-4300*margin,Math.min(4300*margin,cx-140))
+ cy=1884+Math.max(-3200*margin,Math.min(3200*margin,cy-1884))
  render()
 }
 $('#plus').onclick=()=>focusZoom(1.45);$('#minus').onclick=()=>focusZoom(1/1.45);$('#home').onclick=()=>{sel=null;detail();home()}
@@ -420,6 +448,9 @@ canvas.onpointerdown=e=>{setMenu(false);halt();canvas.setPointerCapture(e.pointe
 $('#names').onchange=render
 const tip=$('#tip')
 canvas.onpointerleave=()=>tip.hidden=true
+function overCity(x,y){
+ return wideView()&&Math.hypot(x-mx-(310-cx)*zoom,y-my-(970-cy)*zoom)<Math.max(42,950*zoom)
+}
 function find(x,y){
  let closest,limit=mobile()?20:16
  for(const h of hits){
@@ -431,14 +462,14 @@ function find(x,y){
 canvas.onpointermove=e=>{
  let a=fingers.get(e.pointerId),x=e.offsetX,y=e.offsetY
  if(!a){
-  let h=find(x,y);canvas.style.cursor=h?'pointer':'grab';tip.hidden=!h
+  let h=find(x,y);canvas.style.cursor=h||overCity(x,y)?'pointer':'grab';tip.hidden=!h
   if(h)tip.textContent=h.s.name+' · '+(title(h.s)?ownerLabel(h.s):fmt(h.s.price))
   return
  }
 let d=fingers.size==2?distance():0;fingers.set(e.pointerId,{x,y});if(d){const [a,b]=fingers.values();return focusZoom(distance()/d,(a.x+b.x)/2,(a.y+b.y)/2,0)}
 moved+=Math.hypot(x-a.x,y-a.y);cx-=(x-a.x)/zoom;cy-=(y-a.y)/zoom;if(moved>6)$('#effects').replaceChildren();drag()}
 canvas.onpointercancel=e=>fingers.delete(e.pointerId)
-canvas.onpointerup=e=>{fingers.delete(e.pointerId);if(moved>6)return;let h=find(e.offsetX,e.offsetY);if(h)selectShop(h.s.i);else deselect()}
+canvas.onpointerup=e=>{fingers.delete(e.pointerId);if(moved>6)return;if(overCity(e.offsetX,e.offsetY))return home();let h=find(e.offsetX,e.offsetY);if(h)selectShop(h.s.i);else deselect()}
 onresize=resize;resize()
 fetch('bergen.json?v=nordnes1').then(r=>r.json()).then(([data,entries,r])=>{
 roads=r
@@ -451,6 +482,6 @@ return {i,id,name,x,y,addr,type,price,base,rank:j<0?100+seed:j+Math.hypot(x-705,
 let used=new Set();for(let s of shops.slice().sort((a,b)=>a.rank-b.rank)){if(used.has(s.name))s.rank+=1100;used.add(s.name)}
 ready=true;visible=shops;render();overview=measureOverview();reveal($('#frame'))
 sync()
-setInterval(()=>{if(!document.hidden&&!$('#join').open&&!busy&&Date.now()-refreshAt>12000)sync()},15000)
+setInterval(()=>{if(!document.hidden&&!busy&&Date.now()-refreshAt>12000)sync()},15000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy)sync()})
 }).catch(e=>{console.error(e);notice('Kartet kunne ikke lastes. Last siden på nytt.')})
