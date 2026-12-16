@@ -54,7 +54,7 @@ input[type=checkbox]{height:16px;width:16px;margin:0}
 footer .row{background:white;border:var(--line);width:max-content;gap:0}
 footer button{border:none;background:white;padding:0;width:38px;height:37px;font:21px Arial}
 footer button+button{border-left:1px solid #777}
-footer #home{width:auto;padding:0 12px;font:16px "Times New Roman",serif}
+footer #home,footer #overview{width:auto;padding:0 12px;font:16px "Times New Roman",serif}
 footer a{display:inline-block;font-size:14px;background:#fff;color:#333;margin-top:5px;padding:1px 3px;text-decoration:none}
 dialog{position:fixed;inset:var(--edge) var(--edge) auto auto;margin:0;width:min(415px,100vw - 2 * var(--edge));max-height:calc(100dvh - 2 * var(--edge));color:#111;font-size:18px;overscroll-behavior:contain}
 dialog::backdrop{background:#00000009}
@@ -93,7 +93,8 @@ dialog::backdrop{background:#00000009}
  footer .row{flex-direction:column}
  footer button{width:38px;height:38px}
  footer button+button{border:none;border-top:1px solid #999}
- footer #home{width:38px;font-size:0;padding:0}
+ footer #home,footer #overview{width:38px;font-size:0;padding:0}
+ footer #overview::after{content:'⛶';font:21px Arial}
  footer #home::after{content:'◎';font:24px Arial}
  .right:not(.open){bottom:23px;width:min(270px,100vw - 72px)}
  #detail output{display:inline}
@@ -177,7 +178,7 @@ dialog::backdrop{background:#00000009}
 <label><input type="checkbox" id="names">Vis gatenavn</label>
 </section>
 <footer>
-<div class="row"><button id="plus" aria-label="Zoom inn">+</button><button id="minus" aria-label="Zoom ut">−</button><button id="home" aria-label="Vis sentrum">Vis sentrum</button></div>
+<div class="row"><button id="plus" aria-label="Zoom inn">+</button><button id="minus" aria-label="Zoom ut">−</button><button id="home" aria-label="Vis sentrum">Vis sentrum</button><button id="overview" aria-label="Hele kartet" title="Vis hele spillområdet">Hele kartet</button></div>
 <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap-bidragsytere</a>
 </footer>
 </main>
@@ -190,4 +191,4 @@ dialog::backdrop{background:#00000009}
 <select id="sort" aria-label="Sorter etter"><option>Anbefalt</option><option>Lavest pris</option><option>Høyest inntekt</option><option>Navn</option></select></div>
 <div id="total"></div><div id="list"></div>
 </dialog>
-<script src="game.js?v=fullscreen1"></script></html>
+<script src="game.js?v=nordnes1"></script></html>
