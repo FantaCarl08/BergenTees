@@ -1,194 +1,39 @@
 <!doctype html>
-<html lang="no">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="no"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>B-Town – Bergen</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
-*{box-sizing:border-box}
-:root{--edge:clamp(14px,1.6vw,28px);--width:clamp(249px,21vw,305px);--line:1.5px solid #171717;--paper:#fff}
-body{margin:0;background:white;color:#111;font:18px/1.25 "Times New Roman",Times,serif;overflow:hidden}
-main,#frame,canvas{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
-main{height:100dvh;isolation:isolate}
-canvas{touch-action:none;cursor:grab}
-a,.link{color:inherit;text-decoration:underline;text-underline-offset:3px}
-button,input,select{font:inherit;color:inherit}
-button{cursor:pointer;background:#f4f4f4;border:1px solid #333;border-radius:0;padding:6px 12px}
-button:hover:not(:disabled){background:#e9e9e9}
-button:disabled{cursor:default;color:#777;border-color:#aaa}
-.link,.close{background:none;border:0;padding:0}
-.link:hover:not(:disabled),a:hover{color:#11429e;background:transparent}
-.row,.money,nav,.legend{display:flex;align-items:center;justify-content:space-between;gap:8px}
-h1{margin:0;line-height:1;letter-spacing:-1.5px;font-size:36px;font-weight:500}
-h2{font-size:1.3em;margin:0 0 5px;overflow-wrap:anywhere}
-p{margin:0 0 1em}
-.left,.right,footer,#tools{position:absolute;z-index:2}
-.left,.right{top:var(--edge);width:var(--width);max-height:calc(100% - 2 * var(--edge) - 80px);overflow:auto;overscroll-behavior:contain}
-.left,footer{left:var(--edge)}
-.right,#tools{right:var(--edge)}
-.paper,dialog{background:var(--paper);border:var(--line);padding:16px}
-.headline{border-bottom:1px solid #bbb;padding-bottom:12px;margin-bottom:12px}
-#day{font-size:18px;white-space:nowrap}
-.money{margin-bottom:6px}
-output,.price{font:16px Arial,sans-serif;white-space:nowrap}
-#next{margin:7px 0 0;width:100%;padding:6px 10px}
-#toast{display:block;margin-top:9px;font-size:16px;overflow-wrap:anywhere}
-#options nav{flex-wrap:wrap;gap:8px;font-size:17px}
-#options nav+nav{margin-top:10px}
-#intro,#detail{border-top:1px solid #bbb;margin-top:14px;padding-top:13px}
-#intro p{font-size:16px;color:#454545;margin:0}
-#tip{display:block;overflow-wrap:anywhere}
-#tip:not([hidden])~p{display:none}
-#detail .row{align-items:flex-start}
-#detail output{display:block;margin-top:2px}
-.close{font:24px/1 Arial;min-width:24px}
-small{display:block;font:14px/1.32 Arial,sans-serif;color:#505050}
-.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:11px 0 7px;font-size:16px}
-#tools,footer{bottom:var(--edge);font-size:16px}
-#tools{width:var(--width);padding:12px 16px}
-.legend{justify-content:flex-start;margin-bottom:9px;gap:7px}
-.dot{width:14px;height:14px;border-radius:50%;background:#929292;display:inline-block}
-.blue{background:#1759b6;margin-left:7px}
-label{cursor:pointer;display:flex;align-items:center;gap:8px}
-input[type=checkbox]{height:16px;width:16px;margin:0}
-footer .row{background:white;border:var(--line);width:max-content;gap:0}
-footer button{border:none;background:white;padding:0;width:38px;height:37px;font:21px Arial}
-footer button+button{border-left:1px solid #777}
-footer #home,footer #overview{width:auto;padding:0 12px;font:16px "Times New Roman",serif}
-footer a{display:inline-block;font-size:14px;background:#fff;color:#333;margin-top:5px;padding:1px 3px;text-decoration:none}
-dialog{position:fixed;inset:var(--edge) var(--edge) auto auto;margin:0;width:min(415px,100vw - 2 * var(--edge));max-height:calc(100dvh - 2 * var(--edge));color:#111;font-size:18px;overscroll-behavior:contain}
-dialog::backdrop{background:#00000009}
-#directory[open]{display:flex;flex-direction:column;gap:14px;height:calc(100dvh - 2 * var(--edge))}
-#query,select{min-width:0;padding:6px;font:16px Arial,sans-serif}
-#query{width:100%}select{flex:1}#list{overflow:auto}
-.shop{display:flex;justify-content:space-between;width:100%;align-items:center;padding:11px 3px;gap:8px;background:none;border:none;border-bottom:1px solid #ccc;text-align:left}
-.shop span{overflow-wrap:anywhere}.price{text-align:right}.shop small{margin-top:3px}#total{font-size:16px}
-[hidden],.touch,#toggle,#mobileClose{display:none!important}
-@media(pointer:coarse){.touch{display:inline!important}.mouse{display:none}}
-@media(max-height:590px) and (min-width:761px){.paper{padding:10px}.headline{margin-bottom:6px;padding-bottom:6px}.right,.left{max-height:calc(100% - 2 * var(--edge) - 85px)}}
-@media(max-width:760px){
- :root{--edge:10px;--width:224px;--line:1px solid #171717}
- body{font-size:16px}
- .left{width:180px;max-height:calc(100% - 84px)}
- .paper{padding:10px}
- h1{font-size:25px;letter-spacing:-1px}
- .headline{padding-bottom:6px;margin-bottom:6px}
- #day{font-size:15px}.money{font-size:14px;gap:4px;flex-wrap:wrap;margin-bottom:4px}
- .money span{display:none}output{font-size:14px}
- #next{margin-top:3px;padding:4px}
- #toggle{display:block!important;position:absolute;top:var(--edge);right:var(--edge);height:38px;background:white;z-index:3}
- .right{display:none;max-height:calc(100% - 2 * var(--edge) - 52px);width:min(265px,100vw - 20px);top:auto;bottom:var(--edge);z-index:4}
- .right.open{display:block;top:var(--edge);bottom:auto;z-index:5}
- .right.open #mobileClose{display:flex!important;margin-bottom:10px}
- .right:not(.open):has(#detail:not([hidden])){display:block;max-height:calc(100% - 165px)}
- .right:not(.open) #options,.right:not(.open) #intro,.right.open #detail,.right.open #intro{display:none}
- .right:not(.open) #detail{margin:0;border:none;padding:0}
- 
- #tools{display:none}
- main:has(.right.open) .left,main:has(.right.open) #toggle{visibility:hidden}
- #options #tools{display:block;position:static;border:0;padding:12px 0 0;margin-top:12px;width:auto;border-top:1px solid #bbb}
- footer{display:flex;flex-direction:column;gap:7px;pointer-events:none}
- footer a,footer .row{pointer-events:auto}
- footer a{font-size:12px;position:fixed;right:0;bottom:0;margin:0}
- footer .row{flex-direction:column}
- footer button{width:38px;height:38px}
- footer button+button{border:none;border-top:1px solid #999}
- footer #home,footer #overview{width:38px;font-size:0;padding:0}
- footer #overview::after{content:'⛶';font:21px Arial}
- footer #home::after{content:'◎';font:24px Arial}
- .right:not(.open){bottom:23px;width:min(270px,100vw - 72px)}
- #detail output{display:inline}
- #detail .actions{gap:7px}
- dialog{padding:13px;font-size:16px}
- .price,.shop small{font-size:13px}
-}
-@media(min-width:510px) and (max-width:760px){main:has(.right.open) .left{visibility:visible}}
-@media(max-height:450px) and (max-width:760px){
- .right:not(.open):has(#detail:not([hidden])){max-height:calc(100% - 78px)}
- .left{width:165px}
- footer .row{flex-direction:row}
- footer button+button{border:none;border-left:1px solid #999}
-}
-#route,#effects{position:absolute;pointer-events:none;inset:0}
-#route{transform-origin:0 0;height:0;width:0}
-#ferry{position:absolute;width:47px;left:-31px;top:-10px;transform-origin:31px 10px;animation:sail 36s linear infinite}
-@keyframes sail{
- 0%,100%{transform:translateX(0) rotate(0)}
- 45%{transform:translateX(var(--reach)) rotate(0)}
- 50%{transform:translateX(var(--reach)) rotate(180deg)}
- 95%{transform:translateX(0) rotate(180deg)}
- 100%{transform:translateX(0) rotate(360deg)}
-}
-#effects i{position:absolute;pointer-events:none}
-#effects .ring{width:24px;height:24px;margin:-12px;border:1.5px solid #1759b6;border-radius:50%}
-#effects .gain{color:#064a9d;font:bold 15px Arial;text-shadow:0 0 3px white,0 0 5px white,0 0 8px white;white-space:nowrap}
-#effects .spark{width:5px;height:5px;border-radius:50%;background:#1759b6}
-#goals.ready{color:#104d9d;font-weight:bold}
-#missions article{padding:14px 0;border-top:1px solid #bbb}
-#missions article small{margin-top:4px}
-#missions article .link{white-space:nowrap}
-#missions .row{align-items:baseline}
-#tip,#toast{z-index:2}
-#money,#income{font-variant-numeric:tabular-nums}
-@media(prefers-reduced-motion:no-preference){
- button:active:not(:disabled){transform:translateY(1px)}
- dialog[open]{animation:enter .16s ease-out}
- @keyframes enter{from{opacity:0;transform:translateY(6px)}}
-}
-@media(prefers-reduced-motion:reduce){#ferry{animation:none;transform:translateX(calc(.32 * var(--reach)))}}
-
-
-@media(max-width:760px){#ferry{width:31px;left:-20px;top:-6px;transform-origin:20px 6px}}
+*{box-sizing:border-box}body{margin:0;background:#e6edef;color:#121212;font:19px/1.34 "Times New Roman",serif}canvas{position:fixed;inset:0;width:100%;height:100%;z-index:-1}main{min-height:100dvh;display:grid;align-items:center;padding:25px max(5vw,18px) 53px}article{background:white;border:2px solid #141414;padding:clamp(20px,3vw,38px);max-width:410px}h1{font-size:57px;font-weight:400;letter-spacing:-3px;margin:0;line-height:1}header{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #aaa;padding-bottom:15px}small{display:block;color:#414141;font:14px/1.45 Arial}p{margin:22px 0}a{color:inherit}article a{display:block;padding:11px;background:#f4f4f4;border:1px solid black;text-align:center;text-decoration:none;margin-bottom:13px}article a:hover{background:#e7e7e7}footer{position:fixed;bottom:10px;right:10px;background:#fff;font-size:14px;padding:3px 7px}
 </style>
-<main>
-<div id="frame">
-<canvas aria-label="Kart over Bergen sentrum. Velg en butikk på kartet eller i butikklisten."></canvas>
-<div id="route" hidden aria-hidden="true">
-<svg id="ferry" viewBox="-31 -10 48 20">
-<path stroke="white" fill="none" stroke-width="1.6" d="M-30-8l19 5M-26 0h17M-30 8l19-5"/>
-<path fill="#fafafb" stroke="#4e6472" stroke-width="1.4" d="M-10-5H4Q10-5 15 0Q10 5 4 5H-10Z"/>
-<path fill="#597587" d="M-7-3H6L9 0 6 3H-7Z"/>
-<path fill="white" d="M-5-2h9v4h-9z"/>
-<path stroke="#a63830" stroke-width="3" d="M-2-2v4"/>
-</svg>
-</div>
-<div id="effects" aria-hidden="true"></div>
-</div>
-<aside class="left paper" aria-label="Spillstatus">
-<div class="headline row"><h1>B-Town</h1><span id="day"></span></div>
-<section id="account">
-<div class="money">Saldo <output id="money"></output></div>
-<div class="money"><div>Inntekt<span> per dag</span></div><output id="income"></output></div>
-<button id="next" title="Neste dag (N)">Neste dag</button>
-</section>
-<span id="toast" role="status" hidden></span>
-</aside>
-<button id="toggle" aria-expanded="false" aria-controls="options">Meny</button>
-<aside class="right paper" aria-label="Butikker og oppdrag">
-<div id="mobileClose" class="row">Meny<button class="close" aria-label="Lukk meny">×</button></div>
-<div id="options">
-<nav><button id="market" class="link">Alle butikker</button><button id="mine" class="link">Mine butikker (<span id="count">0</span>)</button></nav>
-<nav><button class="link" id="goals">Oppdrag (0/4)</button><button id="help" class="link">Spilleregler</button></nav>
-</div>
-<div id="intro"><span id="tip" hidden></span><p>Velg en butikk på kartet.<br>Dra for å flytte kartet.<br><span class="mouse">Zoom med musehjulet.</span><span class="touch">Zoom med to fingre.</span></p></div>
-<section id="detail" hidden></section>
-</aside>
-<section id="tools" class="paper">
-<div class="legend"><span class="dot"></span> Til salgs <span class="dot blue"></span> Dine butikker</div>
-<label><input type="checkbox" id="names">Vis gatenavn</label>
-</section>
-<footer>
-<div class="row"><button id="plus" aria-label="Zoom inn">+</button><button id="minus" aria-label="Zoom ut">−</button><button id="home" aria-label="Vis sentrum">Vis sentrum</button><button id="overview" aria-label="Hele kartet" title="Vis hele spillområdet">Hele kartet</button></div>
-<a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap-bidragsytere</a>
-</footer>
-</main>
-<dialog id="missions"></dialog>
-<dialog id="rules"></dialog>
-<dialog id="directory">
-<div class="row"><h2 id="listname">Alle butikker</h2><button class="close" aria-label="Lukk" onclick="this.closest('dialog').close()">×</button></div>
-<input type="search" id="query" placeholder="Søk etter butikk eller gate" aria-label="Søk etter butikk eller gate">
-<div class="row"><select id="category" aria-label="Kategori"><option value="-1">Alle kategorier</option></select>
-<select id="sort" aria-label="Sorter etter"><option>Anbefalt</option><option>Lavest pris</option><option>Høyest inntekt</option><option>Navn</option></select></div>
-<div id="total"></div><div id="list"></div>
-</dialog>
-<script src="game.js?v=nordnes1"></script></html>
+<canvas aria-hidden="true"></canvas>
+<main><article>
+<header><h1>B-Town</h1><i>Bergen</i></header>
+<p>Kjøp din første butikk med 500 000 spillkroner. Alle spiller på samme kart, og hver butikk kan bare ha én eier.</p>
+<p>Har noen kjøpt favorittstedet ditt? Legg inn et bud og se hva de svarer.</p>
+<a target="_top" href="https://btown-bergen-online.blondcraft128.chatgpt.site/signin-with-chatgpt?return_to=%2F">Logg inn med ChatGPT</a>
+<small>Du velger et spillernavn ved første innlogging. Andre spillere ser navnet og butikkene dine. Bud er private mellom kjøper og selger.</small>
+</article></main>
+<footer><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-bidragsytere</a></footer>
+<script>
+fetch('bergen.json').then(r=>r.json()).then(([d,points])=>{
+ const canvas=document.querySelector('canvas'),c=canvas.getContext('2d')
+ function show(){
+  const w=innerWidth,h=innerHeight,r=Math.min(devicePixelRatio,2)
+  canvas.width=w*r;canvas.height=h*r
+  const z=Math.max(w/1850,h/1450),ox=w*.59-580*z,oy=h*.42-865*z
+  c.scale(r,r);c.translate(ox,oy);c.scale(z,z)
+  function draw(k,f,l){const p=new Path2D()
+   for(const line of d[k]){p.moveTo(line[0],line[1]);for(let i=2;i<line.length;i+=2)p.lineTo(line[i],line[i+1])}
+   if(l){c.lineWidth=l/z;c.strokeStyle=f;c.stroke(p)}else{c.fillStyle=f;c.fill(p)}return p
+  }
+  draw('sea','#dbe6eb');c.clip(draw('boundary','white'));draw('road','#e5e5e5',1.5);draw('main','#d2d2d2',2.5);draw('water','#dbe6eb')
+  const dots=[]
+  for(const [,,x,y] of points){
+   if(dots.some(p=>Math.hypot(x-p[0],y-p[1])*z<90))continue
+   dots.push([x,y]);c.beginPath();c.arc(x,y,8/z,0,7);c.fillStyle='#a3a3a3';c.fill()
+  }
+ }
+ onresize=show;show()
+})
+</script></html>

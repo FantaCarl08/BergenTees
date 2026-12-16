@@ -1,8 +1,174 @@
 const $=s=>document.querySelector(s)
 const types=['Butikker','Kafé og bakeri','Mat og drikke','Klær og mote','Dagligvarer','Velvære','Opplevelser']
 const kind=k=>['cafe','bakery','ice_cream','pastry','coffee'].includes(k)?1:['restaurant','fast_food','pub','bar','biergarten'].includes(k)?2:['clothes','shoes','jewelry','fashion_accessories','bag','boutique'].includes(k)?3:['supermarket','convenience','kiosk','greengrocer','deli','seafood','butcher'].includes(k)?4:['hairdresser','beauty','massage','tattoo','cosmetics'].includes(k)?5:0
-let state=JSON.parse(localStorage.bykongen||'null')||{day:1,cash:500000,owned:{}},shops=[],sel,owned=false,filter=-1,sort=0,limit=60,timer
-const fmt=n=>Math.round(n).toLocaleString('nb-NO')+' kr',esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),level=s=>state.owned[s.id]||0,earn=s=>Math.round(s.base*(1+.65*Math.max(0,level(s)-1))),cost=s=>Math.round(s.price*.5),sell=s=>Math.round(.8*(s.price+cost(s)*(level(s)-1))),portfolio=()=>shops.filter(level),profit=()=>portfolio().reduce((a,s)=>a+earn(s),0)
+let state={missions:[0,0,0,0],cash:0},shops=[],sel,owned=false,filter=-1,sort=0,limit=60,timer,marketOnly=false
+let titles=new Map(),deals=[],busy=false,serial=0,screen='',refreshAt=0
+const fmt=n=>Math.round(n).toLocaleString('nb-NO')+' kr',esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const title=s=>titles.get(s.id),mine=s=>!!title(s)&&title(s).owner===state.id
+const level=s=>mine(s)?title(s).level:0
+const earn=s=>Math.round(s.base*(1+.65*((title(s)?.level||1)-1)))
+const cost=s=>Math.round(s.price*.5),price=s=>title(s)?.price??s.price
+const exchange=$('#exchange')
+const closeBtn='<button class="close" aria-label="Lukk" onclick="this.closest(\'dialog\').close()">×</button>'
+function notice(t){
+ clearTimeout(timer);$('#toast').textContent=t;$('#toast').hidden=false;reveal($('#toast'));timer=setTimeout(()=>$('#toast').hidden=true,4200)
+}
+function warn(t){
+ const el=$('dialog[open] [role=status]')
+ if(el)el.textContent=t
+ else notice(t)
+}
+async function sync(body=null,success=''){
+ if(busy)return
+ const ticket=++serial
+ busy=!!body
+ try{
+  const r=await fetch('/api',body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'})
+  if(ticket!==serial)return
+  if(r.status===401){location.replace('/');return}
+  const data=await r.json()
+  if(!r.ok){
+   warn(data.error||'Handelen kunne ikke fullføres.')
+   if(r.status===409&&body?.action!=='join')setTimeout(()=>sync(),100)
+   return
+  }
+  if(data.register){if(!$('#join').open)$('#join').showModal();return}
+  if($('#join').open)$('#join').close()
+  const prior=state
+  state=data.self;deals=data.deals;titles=new Map(data.shops.map(t=>[t.id,t]))
+  if(body){
+   exchange.close()
+   if($('#missions').open)$('#missions').close()
+  }
+  refresh()
+  if(screen==='inbox'&&exchange.open)inbox()
+  if($('#directory').open)updateList(true)
+  if(body?.action==='collect')payout()
+  if(body&&sel&&['buy','upgrade'].includes(body.action))pulse(sel,true)
+  if(success)notice(success)
+  if(prior.id&&prior.cash<2000000&&state.cash>=2000000)notice('Du har nådd 2 millioner i B-Town!')
+  refreshAt=Date.now()
+ }catch{
+  warn('Kunne ikke nå markedet. Sjekk status før du prøver igjen.')
+  $('#sync').textContent='Frakoblet · prøver igjen'
+ }finally{if(ticket===serial)busy=false}
+}
+function refresh(){
+ amount($('#money'),state.cash);amount($('#income'),state.rate,'+')
+ $('#day').textContent=state.name
+ $('#count').textContent=shops.filter(mine).length
+ $('#next').textContent=state.rate?'Hent '+fmt(state.pending):'Finn en butikk'
+ $('#next').disabled=!!state.rate&&!state.pending
+ $('#sync').textContent=state.rate?'Saldo inkl. opptjent inntekt':''
+ const incoming=deals.filter(d=>d.status==='open'&&d.author!==state.id).length
+ $('#bids').textContent='Bud'+(incoming?' ('+incoming+')':'')
+ $('#bids').classList.toggle('new',!!incoming)
+ $('#toggle').textContent=incoming?'Meny ('+incoming+')':'Meny'
+ const due=state.missions.filter(v=>v===1).length
+ $('#goals').textContent=due?'Hent bonus ('+due+')':'Oppdrag ('+state.missions.filter(Boolean).length+'/4)'
+ $('#goals').classList.toggle('ready',!!due)
+ const priority=s=>mine(s)?0:title(s)?.price?1:title(s)?2:3
+ visible=shops.slice().sort((a,b)=>priority(a)-priority(b)||a.rank-b.rank)
+ render();detail()
+}
+$('#create').onsubmit=e=>{e.preventDefault();sync({action:'join',name:$('#nickname').value},'Velkommen til B-Town!')}
+$('#join').oncancel=e=>e.preventDefault()
+$('#next').onclick=()=>state.rate?sync({action:'collect'},'Inntekten er sikret.'):directory(false)
+$('#goals').onclick=missions
+function claim(quest){sync({action:'claim',quest},'Bonus hentet!')}
+function rules(){
+ setMenu(false)
+ const d=$('#rules')
+ d.innerHTML='<div class="row"><h2>B-Town</h2>'+closeBtn+'</div><p>Alle deler Bergen. Kjøp grå butikker direkte eller finn annonser på markedet. Dine butikker er blå, andres svarte. Oransje prikker er til salgs.</p><p>Du tjener penger fortløpende. Ett spilldøgn tar 10 minutter. Saldoen inkluderer opptil 12 døgn med opptjent inntekt. Trykk «Hent» eller gjennomfør en handel for å sikre inntekten og starte en ny opptjeningsperiode.</p><p>Du kan by på en annen spillers butikk selv om den ikke er annonsert. Bare dere to ser budene. Bud reserverer ikke penger. Den første gyldige handelen overfører butikken og avslutter alle andre bud på den.</p><p>Sett en fastpris på markedet for å la andre kjøpe direkte. Du kan trekke annonsen eller endre prisen. Oppgraderinger følger butikken. Ved salg av siste butikk må selgeren sitte igjen med minst 75 000 kr.</p><p>Prøv å nå to millioner på konto. Spillet fortsetter etterpå.</p><small>Kun spillpenger. Fellesmarkedet oppdateres hvert 15. sekund. Butikkene og kartet bygger på OpenStreetMap. Prisene og eierskapene er fiktive.</small>'
+ d.showModal()
+}
+$('#help').onclick=rules
+function ownerLabel(s){
+ const t=title(s)
+ return !t?'Ledig':(mine(s)?'Din butikk':t.nick)+' · Nivå '+t.level+(t.price?' · På markedet':'')
+}
+function directory(mineOnly,sales=false){
+ setMenu(false);owned=mineOnly;marketOnly=sales
+ $('#listname').textContent=sales?'Marked':owned?'Mine butikker':'Alle butikker'
+ $('#category').value=-1;$('#query').value=''
+ updateList();$('#directory').showModal()
+}
+types.forEach((name,i)=>$('#category').add(new Option(name,i)))
+function updateList(more=false){
+ if(!more){limit=60;$('#list').scrollTop=0}
+ filter=Number($('#category').value);sort=$('#sort').selectedIndex
+ const q=$('#query').value.toLowerCase().trim()
+ const arr=shops.filter(s=>(!owned||mine(s))&&(!marketOnly||title(s)?.price)&&(filter<0||s.type===filter)&&s.search.includes(q))
+ arr.sort([(a,b)=>a.rank-b.rank,(a,b)=>(title(a)&&!title(a).price?Infinity:price(a))-(title(b)&&!title(b).price?Infinity:price(b)),(a,b)=>earn(b)-earn(a),(a,b)=>a.name.localeCompare(b.name,'nb')][sort])
+ $('#total').textContent=arr.length+(arr.length===1?' sted':' steder')
+ const scroll=$('#list').scrollTop
+ $('#list').innerHTML=arr.slice(0,limit).map(s=>'<button class="shop" onclick="selectShop('+s.i+',true)"><span>'+esc(s.name)+'<small>'+esc(s.addr||types[s.type])+'</small><small>'+esc(ownerLabel(s))+'</small></span><span class="price">'+(title(s)&&!title(s).price?(mine(s)?'Eid':'Gi bud'):fmt(price(s)))+'<small>+'+fmt(earn(s))+'/døgn</small></span></button>').join('')+(arr.length>limit?'<button onclick="limit+=60;updateList(true)">Vis flere</button>':'')+(arr.length?'':'<p>'+(q||filter>=0?'Ingen treff.':sales?'Ingen annonser ennå. Velg en av dine egne butikker og trykk «Legg ut for salg».':owned?'Kjøp en ledig butikk for å komme i gang.':'Ingen treff.')+'</p>')
+ $('#list').scrollTop=scroll
+}
+$('#market').onclick=()=>directory(false)
+$('#mine').onclick=()=>directory(true)
+$('#sales').onclick=()=>directory(false,true)
+$('#sort').onchange=$('#category').onchange=$('#query').oninput=()=>updateList()
+function detail(){
+ const s=sel,e=$('#detail')
+ e.hidden=!s;$('#intro').hidden=!!s
+ if(!s)return
+ const t=title(s),own=mine(s)
+ let html='<div class="row"><h2>'+esc(s.name)+'</h2><button class="close" aria-label="Lukk" onclick="deselect()">×</button></div><small>'+esc(s.addr||types[s.type])+'</small><p style="margin:8px 0">'+esc(ownerLabel(s))+'</p><small>Inntekt per 10 min</small><output>+'+fmt(earn(s))+'</output><div class="actions">'
+ function action(label,code,secondary=false){html+='<button '+(secondary?'class="link" ':'')+'data-action="'+code+'">'+label+'</button>'}
+ if(!own&&(!t||t.price))action('Kjøp for '+fmt(price(s)),'buy')
+ if(own){
+  if(!t.price&&t.level<3)action('Oppgrader for '+fmt(cost(s)),'upgrade')
+  action(t.price?'Endre pris · '+fmt(t.price):'Legg ut for salg','list')
+  if(t.price)action('Trekk annonsen','unlist',true)
+ }else if(t&&!deals.some(d=>d.shop===s.id&&d.status==='open'&&d.buyer===state.id))action('Gi bud','bid')
+ if(deals.some(d=>d.shop===s.id&&d.status==='open'))action('Vis bud','offers',true)
+ html+='</div>'
+ if(own&&!t.price&&t.level<3)html+='<small>Etter oppgradering tjener du '+fmt(Math.round(s.base*(1+.65*t.level)))+' per spilldøgn.</small>'
+ if(own&&t.price)html+='<small>Andre spillere kan kjøpe direkte til annonsert pris.</small>'
+ e.innerHTML=html
+ e.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>b.dataset.action==='offers'?inbox():trade(b.dataset.action,s))
+}
+const verbs={buy:'Kjøp',list:'Publiser pris',unlist:'Trekk annonsen',bid:'Send bud',upgrade:'Oppgrader',accept:'Godta',reject:'Avslå',withdraw:'Trekk budet',counter:'Send motbud'}
+function trade(action,s,d){
+ const t=title(s)
+ const number=['list','bid','counter'].includes(action)
+ const value=d?.price??(action==='upgrade'?cost(s):price(s))
+ const actor=d?(d.buyer===state.id?d.sellerName:d.buyerName):t?.nick
+ const amount=number?'<label for="offerValue">Beløp i spillkroner</label><input type="number" id="offerValue" min="1" max="1000000000" step="1" value="'+value+'" required>':'<p>'+verbs[action]+' · '+fmt(value)+'</p>'
+ screen='trade'
+ const version=d?.rev??t?.rev??0
+ const hint=action==='list'?'Andre kan kjøpe umiddelbart til denne prisen.':action==='accept'?(d.buyer===state.id?'Du kjøper butikken.':'Du selger butikken.'):'Du har '+fmt(state.cash)+' på konto.'
+ exchange.innerHTML='<div class="row"><h2>'+esc(s.name)+'</h2>'+closeBtn+'</div><small>'+esc(actor&&actor!==state.name?'Motpart · '+actor:types[s.type])+'</small><form id="tradeForm" style="margin-top:16px">'+amount+'<small>'+hint+'</small><p id="actionsError" role="status"></p><button>'+verbs[action]+'</button></form>'
+ $('#tradeForm').onsubmit=e=>{
+  e.preventDefault()
+  const amount=number?Number($('#offerValue').value):value
+  sync({action,id:s.id,amount,rev:version,deal:d?.id},{buy:'Kjøpt',list:'Annonse publisert',unlist:'Annonse trukket',bid:'Bud sendt',upgrade:'Oppgradert',accept:'Handel gjennomført',reject:'Bud avslått',withdraw:'Bud trukket',counter:'Motbud sendt'}[action]+' · '+s.name)
+ }
+ if(!exchange.open)exchange.showModal()
+}
+function inbox(){
+ setMenu(false);screen='inbox'
+ const pos=exchange.scrollTop
+ let html='<div class="row"><h2>Bud og handler</h2>'+closeBtn+'</div><small>Kun dine egne forhandlinger vises her.</small>'
+ if(!deals.length)html+='<p style="margin-top:15px">Ingen bud ennå. Velg en annen spillers butikk på kartet for å gi bud.</p>'
+ for(const d of deals){
+  const s=shops.find(s=>s.id===d.shop),buying=d.buyer===state.id
+  const status={open:d.author===state.id?'Venter på svar':'Din tur',sold:buying?'Kjøpt':'Solgt',closed:'Solgt til en annen',reject:'Avslått',withdraw:'Trukket'}[d.status]
+  html+='<article><button class="link" data-shop="'+s.i+'">'+esc(s.name)+'</button><p>'+fmt(d.price)+' · '+status+'</p><small>'+(buying?'Selger · '+d.sellerName:'Kjøper · '+d.buyerName)+'</small>'
+  if(d.status==='open')html+='<div class="actions">'+(d.author===state.id?['withdraw']:['accept','counter','reject']).map(k=>'<button data-bid="'+d.id+'" data-act="'+k+'">'+verbs[k]+'</button>').join('')+'</div>'
+  html+='</article>'
+ }
+ exchange.innerHTML=html
+ exchange.querySelectorAll('[data-shop]').forEach(b=>b.onclick=()=>{exchange.close();selectShop(Number(b.dataset.shop),true)})
+ exchange.querySelectorAll('[data-bid]').forEach(b=>b.onclick=()=>{
+  const d=deals.find(d=>d.id===Number(b.dataset.bid))
+  trade(b.dataset.act,shops.find(s=>s.id===d.shop),d)
+ })
+ if(!exchange.open)exchange.showModal()
+ exchange.scrollTop=pos
+}
+$('#bids').onclick=inbox
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 function animate(el,frames,duration=250){
  if(reduced.matches)return
@@ -62,18 +228,6 @@ const quests=[
  ['Kaffepause','Ha to kafeer eller bakerier samtidig.',35000,p=>p.filter(s=>s.type===1).length>=2]
 
 ]
-state.missions??=[0,0,0,0]
-function track(){
- const p=portfolio()
- let unlocked=false
- quests.forEach((q,i)=>{
-  if(!state.missions[i]&&q[3](p)){state.missions[i]=1;unlocked=true}
- })
- const b=$('#goals'),due=state.missions.filter(v=>v===1).length
- b.textContent=due?'Hent bonus ('+due+')':'Oppdrag ('+state.missions.filter(Boolean).length+'/'+quests.length+')'
- b.classList.toggle('ready',!!due)
- if(unlocked)reveal(b)
-}
 function missions(){
  setMenu(false)
  const dialog=$('#missions')
@@ -81,62 +235,15 @@ function missions(){
  quests.map(([name,goal,prize],i)=>'<article><div class="row"><b>'+name+'</b>'+(state.missions[i]===2?'Hentet':state.missions[i]?'<button class="link" onclick="claim('+i+')">Hent '+fmt(prize)+'</button>':fmt(prize))+'</div><small>'+goal+'</small></article>').join('')
  if(!dialog.open)dialog.showModal()
 }
-function claim(i){
- if(state.missions[i]!==1)return
- state.cash+=quests[i][2];state.missions[i]=2
- $('#missions').close();refresh();notice('Bonus! +'+fmt(quests[i][2]));checkWin()
-}
-function checkWin(){
- if(state.cash>=2000000&&!state.won){state.won=true;localStorage.bykongen=JSON.stringify(state);rules(true)}
-}
-$('#goals').onclick=missions
-
-function notice(t){clearTimeout(timer);$('#toast').textContent=t;$('#toast').hidden=false;reveal($('#toast'));timer=setTimeout(()=>$('#toast').hidden=true,2400)}
-function refresh(){
-track();localStorage.bykongen=JSON.stringify(state);amount($('#money'),state.cash);amount($('#income'),profit(),'+');$('#day').textContent='Dag '+state.day;$('#count').textContent=portfolio().length
-visible=portfolio().concat(shops.filter(s=>!level(s)).sort((a,b)=>a.rank-b.rank))
-render();detail()
-}
-types.forEach((name,i)=>$('#category').add(new Option(name,i)))
-function directory(mine){
- setMenu(false)
- owned=mine
- $('#listname').textContent=owned?'Mine butikker':'Alle butikker'
- $('#category').value=-1;$('#query').value=''
- updateList()
- $('#directory').showModal()
-}
-function updateList(more=false){
- if(!more){limit=60;$('#list').scrollTop=0}
- filter=Number($('#category').value);sort=$('#sort').selectedIndex
-let q=$('#query').value.toLowerCase().trim()
-let arr=shops.filter(s=>(!owned||level(s))&&(filter<0||s.type===filter)&&s.search.includes(q))
-arr.sort([(a,b)=>a.rank-b.rank,(a,b)=>a.price-b.price,(a,b)=>earn(b)-earn(a),(a,b)=>a.name.localeCompare(b.name,'nb')][sort])
-$('#total').textContent=arr.length+(arr.length==1?' sted':' steder')
- $('#list').innerHTML=arr.slice(0,limit).map(s=>'<button class="shop" onclick="selectShop('+s.i+',true)"><span>'+esc(s.name)+'<small>'+esc(s.addr||types[s.type])+(level(s)?' · Eid, nivå '+level(s):'')+'</small></span><span class="price">'+(level(s)?'Salgsverdi ':'')+fmt(level(s)?sell(s):s.price)+'<small>+'+fmt(earn(s))+'/dag</small></span></button>').join('')+(arr.length>limit?'<button onclick="limit+=60;updateList(true)">Vis flere</button>':'')+(arr.length?'':'<p>'+(owned&&!portfolio().length?'Du har ingen butikker ennå.':'Ingen treff. Prøv et annet søk.')+'</p>')
-}
-$('#market').onclick=()=>directory(false)
-$('#mine').onclick=()=>directory(true)
-$('#sort').onchange=$('#category').onchange=$('#query').oninput=()=>updateList()
 function selectShop(i,focus=false){
  setMenu(false);sel=shops[i];$('#directory').close()
  detail();reveal($('#detail'));render()
  keepInView(sel,focus)
 }
 function deselect(){sel=null;detail();render()}
-function detail(){
- let s=sel,e=$('#detail');e.hidden=!s;$('#intro').hidden=!!s;if(!s)return
- let l=level(s),p=l?cost(s):s.price
- e.innerHTML='<div class="row"><h2>'+esc(s.name)+'</h2><button class="close" aria-label="Lukk" onclick="deselect()">×</button></div><small>'+esc(s.addr||types[s.type])+(l?' · Nivå '+l:'')+'</small><div style="margin-top:10px">Inntekt per dag <output>+'+fmt(earn(s))+'</output></div><div class="actions">'+(l===3?'Maksimalt nivå':'<button id="buy" '+(state.cash<p?'disabled':'')+'>'+(l?'Oppgrader':'Kjøp')+' for '+fmt(p)+'</button>')+(l?'<button class="link" id="sell">Selg for '+fmt(sell(s))+'</button>':'')+'</div>'+(l==3?'':'<small>'+(state.cash<p?'Du mangler '+fmt(p-state.cash):l?'Ny inntekt per dag blir '+fmt(Math.round(s.base*(1+.65*l))):'Saldo etter kjøp blir '+fmt(state.cash-p))+'</small>')
-if($('#buy'))$('#buy').onclick=()=>{if(state.cash<p||level(s)!==l)return;state.cash-=p;state.owned[s.id]=l+1;refresh();pulse(s,true);notice((l?'Oppgradert · ':'Du eier nå ')+s.name)}
-if(l)$('#sell').onclick=()=>{if(portfolio().length===1&&state.cash+sell(s)<75000)return notice('Vent til du har råd til et nytt sted');if(confirm('Selge '+s.name+' for '+fmt(sell(s))+'?')){state.cash+=sell(s);delete state.owned[s.id];refresh();notice('Solgt · '+s.name);checkWin()}}
-}
-$('#next').onclick=()=>{let p=profit();if(!p)return notice(state.cash<75000?'For lite penger. Start på nytt under Spilleregler':'Kjøp et sted først');state.day++;state.cash+=p;refresh();payout();checkWin()}
-function rules(win=false){setMenu(false);let d=$('#rules');d.innerHTML='<h2>'+(win?'Du vant i B-Town!':'Slik spiller du B-Town')+'</h2><p>'+(win?'Du nådde 2 millioner på dag '+state.day+'. Du kan fortsette å bygge videre.':'Start med 500 000 kr. Målet er å ha 2 millioner kr på konto på færrest mulig dager.')+'</p><p>Velg et sted i listen eller på kartet. Trykk på Neste dag for å få inntektene fra alle stedene dine. Oppgrader opptil to ganger eller selg for 80 % av investeringen.</p><p>Velg «Hele kartet» for å se spillområdet fra Nordnes til Nygård. Linjen viser spillgrensen. Zoom inn for å se flere steder. Bruk søket når flere deler samme adresse. Blå prikker viser butikkene dine. Under Oppdrag kan du hente bonuser. Trykk N for neste dag.</p><small>Navn og plasseringer er hentet fra OpenStreetMap i Bergen sentrum. Noen steder kan mangle eller ha flyttet. Alle beløp og eierskap er oppdiktet. Spillet lagres i denne nettleseren.</small><button class=btn style="margin:18px 15px 0 0" onclick="this.parentElement.close()">Fortsett</button><button class=sell id=reset>Start på nytt</button>';d.showModal();$('#reset').onclick=()=>{if(confirm('Slette fremgangen og begynne på nytt?')){localStorage.removeItem('bykongen');location.reload()}}}
-$('#help').onclick=()=>rules()
 document.addEventListener('keydown',e=>{
  if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||!ready||$('dialog[open]'))return
- if(e.key.toLowerCase()==='n')$('#next').click()
+ 
  if(e.key==='Escape'){if(menu.classList.contains('open'))setMenu(false);else deselect()}
 })
 const canvas=$('canvas'),c=canvas.getContext('2d'),mobile=()=>innerWidth<=760
@@ -151,7 +258,7 @@ $('#mobileClose button').onclick=()=>setMenu(false)
 for(const el of document.querySelectorAll('dialog')){
  el.addEventListener('click',e=>{
   const r=el.getBoundingClientRect()
-  if(e.target===el&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))el.close()
+  if(el.id!=='join'&&e.target===el&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))el.close()
  })
 }
 // The overview fits the whole shoreline between or below the side controls.
@@ -264,7 +371,7 @@ function render(){
  }
  for(let {x,y,s} of hits.slice().reverse()){
   let radius=zoom<.6?Math.max(4,zoom*14):mobile()?7:Math.min(10,Math.max(8,W/98))
-  c.beginPath();c.arc(x,y,radius,0,7);c.fillStyle=level(s)?'#1759b6':sel===s?'#191919':'#929292';c.fill()
+  c.beginPath();c.arc(x,y,radius,0,7);c.fillStyle=mine(s)?'#1759b6':title(s)?.price?'#be5322':title(s)?'#222':'#929292';c.fill()
   if(sel===s){c.beginPath();c.arc(x,y,radius+4,0,7);c.strokeStyle='#111';c.lineWidth=1.8;c.stroke()}
  }
 }
@@ -325,7 +432,7 @@ canvas.onpointermove=e=>{
  let a=fingers.get(e.pointerId),x=e.offsetX,y=e.offsetY
  if(!a){
   let h=find(x,y);canvas.style.cursor=h?'pointer':'grab';tip.hidden=!h
-  if(h){tip.textContent=h.s.name+' · '+(level(h.s)?'+'+fmt(earn(h.s))+'/dag':fmt(h.s.price))}
+  if(h)tip.textContent=h.s.name+' · '+(title(h.s)?ownerLabel(h.s):fmt(h.s.price))
   return
  }
 let d=fingers.size==2?distance():0;fingers.set(e.pointerId,{x,y});if(d){const [a,b]=fingers.values();return focusZoom(distance()/d,(a.x+b.x)/2,(a.y+b.y)/2,0)}
@@ -342,5 +449,8 @@ let j=['Kaffemisjonen','H&M','Baker Brun','Narvesen','Starbucks','Normal','Godt 
 return {i,id,name,x,y,addr,type,price,base,rank:j<0?100+seed:j+Math.hypot(x-705,y-940)/280,search:(name+' '+addr+' '+types[type]).toLowerCase()}
 })
 let used=new Set();for(let s of shops.slice().sort((a,b)=>a.rank-b.rank)){if(used.has(s.name))s.rank+=1100;used.add(s.name)}
-ready=true;refresh();overview=measureOverview();reveal($('#frame'))
+ready=true;visible=shops;render();overview=measureOverview();reveal($('#frame'))
+sync()
+setInterval(()=>{if(!document.hidden&&!$('#join').open&&!busy&&Date.now()-refreshAt>12000)sync()},15000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy)sync()})
 }).catch(e=>{console.error(e);notice('Kartet kunne ikke lastes. Last siden på nytt.')})
