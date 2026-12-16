@@ -1,0 +1,261 @@
+const $=s=>document.querySelector(s)
+const types=['Butikker','Kafé og bakeri','Mat og drikke','Klær og mote','Dagligvarer','Velvære']
+const kind=k=>['cafe','bakery','ice_cream','pastry','coffee'].includes(k)?1:['restaurant','fast_food','pub','bar','biergarten'].includes(k)?2:['clothes','shoes','jewelry','fashion_accessories','bag','boutique'].includes(k)?3:['supermarket','convenience','kiosk','greengrocer','deli','seafood','butcher'].includes(k)?4:['hairdresser','beauty','massage','tattoo','cosmetics'].includes(k)?5:0
+let state=JSON.parse(localStorage.bykongen||'null')||{day:1,cash:500000,owned:{}},shops=[],sel,owned=false,filter=-1,sort=0,limit=60,timer
+const fmt=n=>Math.round(n).toLocaleString('nb-NO')+' kr',esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),level=s=>state.owned[s.id]||0,earn=s=>Math.round(s.base*(1+.65*Math.max(0,level(s)-1))),cost=s=>Math.round(s.price*.5),sell=s=>Math.round(.8*(s.price+cost(s)*(level(s)-1))),portfolio=()=>shops.filter(level),profit=()=>portfolio().reduce((a,s)=>a+earn(s),0)
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+function animate(el,frames,duration=250){
+ if(reduced.matches)return
+ return el.animate(frames,{duration,easing:'ease-out'})
+}
+function reveal(el){
+ animate(el,[{opacity:.3,translate:'0 5px'},{opacity:1,translate:'0 0'}],180)
+}
+function amount(el,value,sign=''){
+ const from=el.current??value
+ cancelAnimationFrame(el.tween)
+ const start=performance.now()
+ function step(time){
+  const t=from===value||reduced.matches?1:Math.min(1,Math.max(0,(time-start)/380))
+  el.current=from+(value-from)*(1-(1-t)**3)
+  el.textContent=sign+fmt(el.current)
+  if(t<1)el.tween=requestAnimationFrame(step)
+ }
+ step(start)
+}
+function effect(name,x,y,frames,duration,txt=''){
+ if(reduced.matches)return
+ const el=document.createElement('i')
+ el.className=name;el.textContent=txt;el.style.left=x+'px';el.style.top=y+'px'
+ $('#effects').append(el)
+ const motion=animate(el,frames,duration)
+ motion.onfinish=()=>el.remove()
+}
+function pulse(s,celebrate=false){
+ const hit=hits.find(h=>h.s===s)
+ if(!hit)return
+ const {x,y}=hit
+ effect('ring',x,y,[{opacity:.85,transform:'scale(.65)'},{opacity:0,transform:'scale(2.5)'}],490)
+ if(celebrate)for(let i=0;i<10;i++){
+  const a=i*.628,r=25+i%3*8
+  effect('spark',x,y,[{opacity:1,transform:'translate(0px,0px)'},{opacity:0,transform:'translate('+Math.cos(a)*r+'px,'+Math.sin(a)*r+'px) scale(.4)'}],550)
+ }
+}
+function payout(){
+ $('#effects').replaceChildren()
+ animate($('#day'),[{transform:'translateY(-4px)',opacity:.3},{transform:'none',opacity:1}])
+ const used=[]
+ for(const h of hits){
+  if(!level(h.s)||used.some(o=>Math.abs(h.x-o.x)<96&&Math.abs(h.y-o.y)<40))continue
+  used.push(h)
+  effect('gain',Math.max(47,Math.min(W-47,h.x)),Math.max(65,h.y),[
+   {transform:'translate(-50%,-14px)',opacity:0},
+   {transform:'translate(-50%,-32px)',opacity:1,offset:.25},
+   {transform:'translate(-50%,-46px)',opacity:1,offset:.7},
+   {transform:'translate(-50%,-58px)',opacity:0}],1080,'+'+fmt(earn(h.s)))
+ }
+}
+const quests=[
+ ['Første handel','Kjøp din første butikk.',10000,p=>p.length>=1],
+ ['Fast inventar','Oppgrader en butikk til nivå 3.',30000,p=>p.some(s=>level(s)===3)],
+ ['Flere bein å stå på','Ha butikker i tre ulike kategorier samtidig.',45000,p=>new Set(p.map(s=>s.type)).size>=3],
+ ['Kaffepause','Ha to kafeer eller bakerier samtidig.',35000,p=>p.filter(s=>s.type===1).length>=2]
+
+]
+state.missions??=[0,0,0,0]
+function track(){
+ const p=portfolio()
+ let unlocked=false
+ quests.forEach((q,i)=>{
+  if(!state.missions[i]&&q[3](p)){state.missions[i]=1;unlocked=true}
+ })
+ const b=$('#goals'),due=state.missions.filter(v=>v===1).length
+ b.textContent=due?'Hent bonus ('+due+')':'Oppdrag ('+state.missions.filter(Boolean).length+'/'+quests.length+')'
+ b.classList.toggle('ready',!!due)
+ if(unlocked)reveal(b)
+}
+function missions(){
+ const dialog=$('#missions')
+ dialog.innerHTML='<div class="row"><h2>Oppdrag i Bergen</h2><button class="close" aria-label="Lukk" onclick="this.closest(\'dialog\').close()">×</button></div><p>Hvert oppdrag gir en engangsbonus.</p>'+
+ quests.map(([name,goal,prize],i)=>'<article><div class="row"><b>'+name+'</b>'+(state.missions[i]===2?'Hentet':state.missions[i]?'<button class="link" onclick="claim('+i+')">Hent '+fmt(prize)+'</button>':fmt(prize))+'</div><small>'+goal+'</small></article>').join('')
+ if(!dialog.open)dialog.showModal()
+}
+function claim(i){
+ if(state.missions[i]!==1)return
+ state.cash+=quests[i][2];state.missions[i]=2
+ $('#missions').close();refresh();notice('Bonus! +'+fmt(quests[i][2]));checkWin()
+}
+function checkWin(){
+ if(state.cash>=2000000&&!state.won){state.won=true;localStorage.bykongen=JSON.stringify(state);rules(true)}
+}
+$('#goals').onclick=missions
+
+function notice(t){clearTimeout(timer);$('#toast').textContent=t;$('#toast').hidden=false;reveal($('#toast'));timer=setTimeout(()=>$('#toast').hidden=true,2400)}
+function refresh(){
+track();localStorage.bykongen=JSON.stringify(state);amount($('#money'),state.cash);amount($('#income'),profit(),'+');$('#day').textContent='Dag '+state.day;$('#count').textContent=portfolio().length
+visible=portfolio().concat(shops.filter(s=>!level(s)).sort((a,b)=>a.rank-b.rank))
+render();detail()
+}
+types.forEach((name,i)=>$('#category').add(new Option(name,i)))
+function directory(mine){
+ owned=mine
+ $('#listname').textContent=owned?'Mine butikker':'Alle butikker'
+ $('#category').value=-1;$('#query').value=''
+ updateList()
+ $('#directory').showModal()
+}
+function updateList(more=false){
+ if(!more){limit=60;$('#list').scrollTop=0}
+ filter=Number($('#category').value);sort=$('#sort').selectedIndex
+let q=$('#query').value.toLowerCase().trim()
+let arr=shops.filter(s=>(!owned||level(s))&&(filter<0||s.type===filter)&&s.search.includes(q))
+arr.sort([(a,b)=>a.rank-b.rank,(a,b)=>a.price-b.price,(a,b)=>earn(b)-earn(a),(a,b)=>a.name.localeCompare(b.name,'nb')][sort])
+$('#total').textContent=arr.length+(arr.length==1?' sted':' steder')
+ $('#list').innerHTML=arr.slice(0,limit).map(s=>'<button class="shop" onclick="selectShop('+s.i+',true)"><span>'+esc(s.name)+'<small>'+esc(s.addr||types[s.type])+(level(s)?' · Eid, nivå '+level(s):'')+'</small></span><span class="price">'+(level(s)?'Salgsverdi ':'')+fmt(level(s)?sell(s):s.price)+'<small>+'+fmt(earn(s))+'/dag</small></span></button>').join('')+(arr.length>limit?'<button onclick="limit+=60;updateList(true)">Vis flere</button>':'')+(arr.length?'':'<p>'+(owned&&!portfolio().length?'Du har ingen butikker ennå.':'Ingen treff. Prøv et annet søk.')+'</p>')
+}
+$('#market').onclick=()=>directory(false)
+$('#mine').onclick=()=>directory(true)
+$('#sort').onchange=$('#category').onchange=$('#query').oninput=()=>updateList()
+function selectShop(i,focus=false){
+ sel=shops[i];$('#directory').close()
+ detail();reveal($('#detail'));render()
+ if(focus)moveCamera(sel.x,sel.y,Math.max(zoom,1.6),440);else pulse(sel)
+}
+function deselect(){sel=null;detail();render()}
+function detail(){
+ let s=sel,e=$('#detail');e.hidden=!s;$('#intro').hidden=!!s;if(!s)return
+ let l=level(s),p=l?cost(s):s.price
+ e.innerHTML='<div class="row"><h2>'+esc(s.name)+'</h2><button class="close" aria-label="Lukk" onclick="deselect()">×</button></div><small>'+esc(s.addr||types[s.type])+(l?' · Nivå '+l:'')+'</small><div style="margin-top:10px">Inntekt per dag <output>+'+fmt(earn(s))+'</output></div><div class="actions">'+(l===3?'Maksimalt nivå':'<button id="buy" '+(state.cash<p?'disabled':'')+'>'+(l?'Oppgrader':'Kjøp')+' for '+fmt(p)+'</button>')+(l?'<button class="link" id="sell">Selg for '+fmt(sell(s))+'</button>':'')+'</div>'+(l==3?'':'<small>'+(state.cash<p?'Du mangler '+fmt(p-state.cash):l?'Ny inntekt per dag blir '+fmt(Math.round(s.base*(1+.65*l))):'Saldo etter kjøp blir '+fmt(state.cash-p))+'</small>')
+if($('#buy'))$('#buy').onclick=()=>{if(state.cash<p||level(s)!==l)return;state.cash-=p;state.owned[s.id]=l+1;refresh();pulse(s,true);notice((l?'Oppgradert · ':'Du eier nå ')+s.name)}
+if(l)$('#sell').onclick=()=>{if(portfolio().length===1&&state.cash+sell(s)<75000)return notice('Vent til du har råd til et nytt sted');if(confirm('Selge '+s.name+' for '+fmt(sell(s))+'?')){state.cash+=sell(s);delete state.owned[s.id];refresh();notice('Solgt · '+s.name);checkWin()}}
+}
+$('#next').onclick=()=>{let p=profit();if(!p)return notice(state.cash<75000?'For lite penger. Start på nytt under Spilleregler':'Kjøp et sted først');state.day++;state.cash+=p;refresh();payout();checkWin()}
+function rules(win=false){let d=$('#rules');d.innerHTML='<h2>'+(win?'Du vant i B-Town!':'Slik spiller du B-Town')+'</h2><p>'+(win?'Du nådde 2 millioner på dag '+state.day+'. Du kan fortsette å bygge videre.':'Start med 500 000 kr. Målet er å ha 2 millioner kr på konto på færrest mulig dager.')+'</p><p>Velg et sted i listen eller på kartet. Trykk på Neste dag for å få inntektene fra alle stedene dine. Oppgrader opptil to ganger eller selg for 80 % av investeringen.</p><p>Zoom inn for å se flere steder. Bruk søket når flere deler samme adresse. Blå prikker viser butikkene dine. Under Oppdrag kan du hente bonuser. Trykk N for neste dag.</p><small>Navn og plasseringer er hentet fra OpenStreetMap i Bergen sentrum. Noen steder kan mangle eller ha flyttet. Alle beløp og eierskap er oppdiktet. Spillet lagres i denne nettleseren.</small><button class=btn style="margin:18px 15px 0 0" onclick="this.parentElement.close()">Fortsett</button><button class=sell id=reset>Start på nytt</button>';d.showModal();$('#reset').onclick=()=>{if(confirm('Slette fremgangen og begynne på nytt?')){localStorage.removeItem('bykongen');location.reload()}}}
+$('#help').onclick=()=>rules()
+document.addEventListener('keydown',e=>{
+ if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||!ready||$('dialog[open]'))return
+ if(e.key.toLowerCase()==='n')$('#next').click()
+ if(e.key==='Escape')deselect()
+})
+const canvas=$('canvas'),c=canvas.getContext('2d'),mobile=()=>innerWidth<=760
+let paths={},roads=[],visible=[],hits=[],cx,cy,zoom,W,H,mx,my,dpr,ready=false
+function home(){moveCamera(698,935,Math.max(.28,W/1380,H/1250))}
+function resize(){
+ if(W===canvas.clientWidth&&H===canvas.clientHeight)return
+ W=canvas.clientWidth;H=canvas.clientHeight;dpr=Math.min(2,devicePixelRatio)
+ canvas.width=W*dpr;canvas.height=H*dpr;mx=W/2;my=H/2;halt();if(!zoom){cx=698;cy=935;zoom=Math.max(.28,W/1380,H/1250)}bound()
+}
+function label(n,x,y,font,col,angle=0,bg='white'){
+ c.save();c.translate(x,y);c.rotate(angle);c.textAlign='center';c.textBaseline='middle';c.font=font;c.lineWidth=4;c.strokeStyle=bg;c.strokeText(n,0,0);c.fillStyle=col;c.fillText(n,0,0);c.restore()
+}
+function render(){
+ if(!ready)return
+ $('#tip').hidden=true
+ let ox=mx-cx*zoom,oy=my-cy*zoom
+ const boat=$('#route')
+ boat.hidden=false
+ boat.style.transform='translate('+(ox+130*zoom)+'px,'+(oy+453*zoom)+'px) rotate(36.87deg)'
+ boat.style.setProperty('--reach',(562.5*zoom)+'px')
+ c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#f2f2f2';c.fillRect(0,0,W,H)
+ c.save();c.translate(ox,oy);c.scale(zoom,zoom);c.beginPath();c.rect(0,0,1650,2000);c.clip();c.fillStyle='#fff';c.fillRect(0,0,1650,2000);c.lineJoin=c.lineCap='round'
+ function layer(k,f,w){if(!paths[k])return;if(w){c.strokeStyle=f;c.lineWidth=w/zoom;c.stroke(paths[k])}else{c.fillStyle=f;c.fill(paths[k])}}
+ const water='#dbe6eb'
+ layer('sea',water);layer('water',water);layer('pier','#fff')
+ if(zoom>1.6)layer('building','#f5f5f5')
+ layer('road','#e7e7e7',1.5);layer('main','#d2d2d2',2.5);c.restore()
+ const spaces=[]
+ const names=[['Vågen',392,579,.69,true],['Bryggen',685,545],['Fisketorget',627,953],['Torgallmenningen',565,1128],['Nordnes',115,755],['Bergenhus',331,292],['Fjellsiden',1205,595],['Smålungeren',899,1403,-.55,true],['Nygård',625,1546]]
+ for(const [n,a,b,angle=0,sea=false] of names){
+  let x=a*zoom+ox,y=b*zoom+oy
+  if(x<0||y<0||x>W||y>H||mobile()&&n==='Fisketorget'&&zoom<.52)continue
+  let fs=mobile()?14:17
+  if(sea&&n==='Smålungeren'&&zoom<.55)continue
+  label(n,x,y,(sea?'italic ':'')+fs+'px Georgia,serif',sea?'#536976':'#454545',angle,sea?water:'#fff')
+  if(!sea)spaces.push([x,y,n.length*fs*.24])
+ }
+ hits=[]
+ const gap=zoom>2?40:zoom>1?57:mobile()?54:Math.max(75,W*.099)
+ for(let s of sel?[sel,...visible]:visible){
+  let x=ox+s.x*zoom,y=oy+s.y*zoom
+  if(x<0||x>W||y<0||y>H||hits.some(h=>Math.hypot(h.x-x,h.y-y)<(level(s)?21:gap)))continue
+  if(s!==sel&&!level(s)&&(x<12||x>W-12||y<12||y>H-12||x<96&&y<52||spaces.some(([a,b,w])=>Math.abs(x-a)<w+11&&Math.abs(y-b)<21)))continue
+  hits.push({x,y,s})
+ }
+ if($('#names').checked){
+  let used=[]
+  for(let [n,x,y,a,len] of roads){
+   x=x*zoom+ox;y=y*zoom+oy
+   if(x<0||x>W||y<0||y>H||len*zoom<n.length*5||used.some(p=>Math.hypot(x-p[0],y-p[1])<98)||spaces.some(p=>Math.hypot(x-p[0],y-p[1])<77)||hits.some(h=>{let dx=h.x-x,dy=h.y-y;return Math.abs(dx*Math.cos(a)+dy*Math.sin(a))<n.length*3.6+13&&Math.abs(dy*Math.cos(a)-dx*Math.sin(a))<19}))continue
+   used.push([x,y]);label(n,x,y,'13px Arial','#777',Math.abs(a)>1.57?a+Math.PI:a)
+  }
+ }
+ for(let {x,y,s} of hits.slice().reverse()){
+  let radius=mobile()?7:Math.min(10,Math.max(8,W/98))
+  c.beginPath();c.arc(x,y,radius,0,7);c.fillStyle=level(s)?'#1759b6':sel===s?'#191919':'#929292';c.fill()
+  if(sel===s){c.beginPath();c.arc(x,y,radius+4,0,7);c.strokeStyle='#111';c.lineWidth=1.8;c.stroke()}
+ }
+}
+let cameraFrame=0,goalZoom,dragFrame=0
+function halt(){
+ cancelAnimationFrame(cameraFrame);cameraFrame=0;goalZoom=null
+ cancelAnimationFrame(dragFrame);dragFrame=0
+}
+function moveCamera(x,y,z,duration=360){
+ halt()
+ const x0=cx,y0=cy,z0=zoom,start=performance.now()
+ goalZoom=z
+ $('#effects').replaceChildren()
+ function step(time){
+  const t=reduced.matches||!duration?1:Math.min(1,Math.max(0,(time-start)/duration))
+  const k=1-(1-t)**3
+  zoom=z0+(z-z0)*k
+  const a=k*z/zoom
+  cx=x0+(x-x0)*a;cy=y0+(y-y0)*a
+  if(t<1)cameraFrame=requestAnimationFrame(step)
+  else{cameraFrame=0;goalZoom=null}
+  bound()
+ }
+ if(reduced.matches||!duration)step(start)
+ else cameraFrame=requestAnimationFrame(step)
+}
+function focusZoom(f,x=mx,y=my,duration=205){
+ let n=Math.min(10,Math.max(Math.min(1,Math.max(W/1650,H/2000)),(goalZoom??zoom)*f))
+ moveCamera(cx+(x-mx)*(1/zoom-1/n),cy+(y-my)*(1/zoom-1/n),n,duration)
+}
+function drag(){
+ if(dragFrame)return
+ dragFrame=requestAnimationFrame(()=>{dragFrame=0;bound()})
+}
+function bound(){let dx=Math.max(0,(mx-36)/zoom),dy=Math.max(0,(my-36)/zoom);cx=Math.max(dx,Math.min(1650-dx,cx));cy=Math.max(dy,Math.min(2000-dy,cy));render()}
+$('#plus').onclick=()=>focusZoom(1.45);$('#minus').onclick=()=>focusZoom(1/1.45);$('#home').onclick=()=>{sel=null;detail();home()}
+canvas.onwheel=e=>{e.preventDefault();focusZoom(Math.exp(-e.deltaY*.0018),e.offsetX,e.offsetY,140)}
+let fingers=new Map(),moved=0
+function distance(){let [a,b]=fingers.values();return Math.hypot(a.x-b.x,a.y-b.y)}
+canvas.onpointerdown=e=>{halt();canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,{x:e.offsetX,y:e.offsetY});moved=fingers.size>1?20:0}
+$('#names').onchange=render
+const tip=$('#tip')
+canvas.onpointerleave=()=>tip.hidden=true
+function find(x,y){return hits.find(h=>Math.hypot(h.x-x,h.y-y)<(mobile()?20:16))}
+canvas.onpointermove=e=>{
+ let a=fingers.get(e.pointerId),x=e.offsetX,y=e.offsetY
+ if(!a){
+  let h=find(x,y);canvas.style.cursor=h?'pointer':'grab';tip.hidden=!h
+  if(h){tip.textContent=h.s.name+' · '+(level(h.s)?'+'+fmt(earn(h.s))+'/dag':fmt(h.s.price));tip.style.left=Math.max(2,Math.min(W-tip.offsetWidth-3,h.x-tip.offsetWidth/2))+'px';tip.style.top=(h.y<55?h.y+18:h.y-tip.offsetHeight-18)+'px'}
+  return
+ }
+let d=fingers.size==2?distance():0;fingers.set(e.pointerId,{x,y});if(d){const [a,b]=fingers.values();return focusZoom(distance()/d,(a.x+b.x)/2,(a.y+b.y)/2,0)}
+moved+=Math.hypot(x-a.x,y-a.y);cx-=(x-a.x)/zoom;cy-=(y-a.y)/zoom;if(moved>6)$('#effects').replaceChildren();drag()}
+canvas.onpointercancel=e=>fingers.delete(e.pointerId)
+canvas.onpointerup=e=>{fingers.delete(e.pointerId);if(moved>6)return;let h=find(e.offsetX,e.offsetY);if(h)selectShop(h.s.i);else deselect()}
+onresize=resize;resize()
+fetch('bergen.json').then(r=>r.json()).then(([data,entries,r])=>{
+roads=r
+for(let [k,lines] of Object.entries(data)){let p=paths[k]=new Path2D();for(let l of lines){p.moveTo(l[0],l[1]);for(let i=2;i<l.length;i+=2)p.lineTo(l[i],l[i+1])}}
+shops=entries.map(([id,name,x,y,k,addr],i)=>{
+let type=kind(k),seed=Number(id.slice(1))%997,price=(15+seed%65)*5000,base=Math.round(price*(.035+(seed%32)*.001)/50)*50
+let j=['Kaffemisjonen','H&M','Baker Brun','Narvesen','Starbucks','Normal','Godt Brød'].indexOf(name)
+return {i,id,name,x,y,addr,type,price,base,rank:j<0?100+seed:j+Math.hypot(x-705,y-940)/280,search:(name+' '+addr+' '+types[type]).toLowerCase()}
+})
+let used=new Set();for(let s of shops.slice().sort((a,b)=>a.rank-b.rank)){if(used.has(s.name))s.rank+=1100;used.add(s.name)}
+ready=true;refresh();reveal($('#frame'))
+}).catch(e=>{console.error(e);$('#intro').textContent='Kartet kunne ikke lastes. Last siden på nytt.'})
