@@ -75,6 +75,7 @@ function track(){
  if(unlocked)reveal(b)
 }
 function missions(){
+ setMenu(false)
  const dialog=$('#missions')
  dialog.innerHTML='<div class="row"><h2>Oppdrag i Bergen</h2><button class="close" aria-label="Lukk" onclick="this.closest(\'dialog\').close()">×</button></div><p>Hvert oppdrag gir en engangsbonus.</p>'+
  quests.map(([name,goal,prize],i)=>'<article><div class="row"><b>'+name+'</b>'+(state.missions[i]===2?'Hentet':state.missions[i]?'<button class="link" onclick="claim('+i+')">Hent '+fmt(prize)+'</button>':fmt(prize))+'</div><small>'+goal+'</small></article>').join('')
@@ -98,6 +99,7 @@ render();detail()
 }
 types.forEach((name,i)=>$('#category').add(new Option(name,i)))
 function directory(mine){
+ setMenu(false)
  owned=mine
  $('#listname').textContent=owned?'Mine butikker':'Alle butikker'
  $('#category').value=-1;$('#query').value=''
@@ -117,9 +119,9 @@ $('#market').onclick=()=>directory(false)
 $('#mine').onclick=()=>directory(true)
 $('#sort').onchange=$('#category').onchange=$('#query').oninput=()=>updateList()
 function selectShop(i,focus=false){
- sel=shops[i];$('#directory').close()
+ setMenu(false);sel=shops[i];$('#directory').close()
  detail();reveal($('#detail'));render()
- if(focus)moveCamera(sel.x,sel.y,Math.max(zoom,1.6),440);else pulse(sel)
+ keepInView(sel,focus)
 }
 function deselect(){sel=null;detail();render()}
 function detail(){
@@ -130,20 +132,61 @@ if($('#buy'))$('#buy').onclick=()=>{if(state.cash<p||level(s)!==l)return;state.c
 if(l)$('#sell').onclick=()=>{if(portfolio().length===1&&state.cash+sell(s)<75000)return notice('Vent til du har råd til et nytt sted');if(confirm('Selge '+s.name+' for '+fmt(sell(s))+'?')){state.cash+=sell(s);delete state.owned[s.id];refresh();notice('Solgt · '+s.name);checkWin()}}
 }
 $('#next').onclick=()=>{let p=profit();if(!p)return notice(state.cash<75000?'For lite penger. Start på nytt under Spilleregler':'Kjøp et sted først');state.day++;state.cash+=p;refresh();payout();checkWin()}
-function rules(win=false){let d=$('#rules');d.innerHTML='<h2>'+(win?'Du vant i B-Town!':'Slik spiller du B-Town')+'</h2><p>'+(win?'Du nådde 2 millioner på dag '+state.day+'. Du kan fortsette å bygge videre.':'Start med 500 000 kr. Målet er å ha 2 millioner kr på konto på færrest mulig dager.')+'</p><p>Velg et sted i listen eller på kartet. Trykk på Neste dag for å få inntektene fra alle stedene dine. Oppgrader opptil to ganger eller selg for 80 % av investeringen.</p><p>Zoom inn for å se flere steder. Bruk søket når flere deler samme adresse. Blå prikker viser butikkene dine. Under Oppdrag kan du hente bonuser. Trykk N for neste dag.</p><small>Navn og plasseringer er hentet fra OpenStreetMap i Bergen sentrum. Noen steder kan mangle eller ha flyttet. Alle beløp og eierskap er oppdiktet. Spillet lagres i denne nettleseren.</small><button class=btn style="margin:18px 15px 0 0" onclick="this.parentElement.close()">Fortsett</button><button class=sell id=reset>Start på nytt</button>';d.showModal();$('#reset').onclick=()=>{if(confirm('Slette fremgangen og begynne på nytt?')){localStorage.removeItem('bykongen');location.reload()}}}
+function rules(win=false){setMenu(false);let d=$('#rules');d.innerHTML='<h2>'+(win?'Du vant i B-Town!':'Slik spiller du B-Town')+'</h2><p>'+(win?'Du nådde 2 millioner på dag '+state.day+'. Du kan fortsette å bygge videre.':'Start med 500 000 kr. Målet er å ha 2 millioner kr på konto på færrest mulig dager.')+'</p><p>Velg et sted i listen eller på kartet. Trykk på Neste dag for å få inntektene fra alle stedene dine. Oppgrader opptil to ganger eller selg for 80 % av investeringen.</p><p>Zoom inn for å se flere steder. Bruk søket når flere deler samme adresse. Blå prikker viser butikkene dine. Under Oppdrag kan du hente bonuser. Trykk N for neste dag.</p><small>Navn og plasseringer er hentet fra OpenStreetMap i Bergen sentrum. Noen steder kan mangle eller ha flyttet. Alle beløp og eierskap er oppdiktet. Spillet lagres i denne nettleseren.</small><button class=btn style="margin:18px 15px 0 0" onclick="this.parentElement.close()">Fortsett</button><button class=sell id=reset>Start på nytt</button>';d.showModal();$('#reset').onclick=()=>{if(confirm('Slette fremgangen og begynne på nytt?')){localStorage.removeItem('bykongen');location.reload()}}}
 $('#help').onclick=()=>rules()
 document.addEventListener('keydown',e=>{
  if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||!ready||$('dialog[open]'))return
  if(e.key.toLowerCase()==='n')$('#next').click()
- if(e.key==='Escape')deselect()
+ if(e.key==='Escape'){if(menu.classList.contains('open'))setMenu(false);else deselect()}
 })
 const canvas=$('canvas'),c=canvas.getContext('2d'),mobile=()=>innerWidth<=760
 let paths={},roads=[],visible=[],hits=[],cx,cy,zoom,W,H,mx,my,dpr,ready=false
-function home(){moveCamera(698,935,Math.max(.28,W/1380,H/1250))}
+const menu=$('.right'), tools=$('#tools'), toggle=$('#toggle')
+function setMenu(open){
+ menu.classList.toggle('open',open)
+ toggle.setAttribute('aria-expanded',String(open))
+}
+toggle.onclick=()=>setMenu(!menu.classList.contains('open'))
+$('#mobileClose button').onclick=()=>setMenu(false)
+for(const el of document.querySelectorAll('dialog')){
+ el.addEventListener('click',e=>{
+  const r=el.getBoundingClientRect()
+  if(e.target===el&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))el.close()
+ })
+}
+function minZoom(){return Math.max(W/1650,H/2000)}
+function startZoom(){return Math.max(W/1380,H/1380)}
+function home(){setMenu(false);moveCamera(698,935,startZoom())}
+function keepInView(s,focus){
+ const x=mx+(s.x-cx)*zoom,y=my+(s.y-cy)*zoom
+ const z=focus?Math.max(zoom,1.6):zoom
+ const panels=Array.from(document.querySelectorAll('.left,.right,footer,main>#tools,#toggle'))
+  .map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height)
+ function clear(a,b){
+  return !panels.some(r=>a>r.left-23&&a<r.right+23&&b>r.top-23&&b<r.bottom+23)
+ }
+ if(!focus&&clear(x,y)){pulse(s);return}
+ // Choose a point close to the center that leaves the selected shop visible.
+ let best=Infinity,tx=mx,ty=my
+ for(let a=18;a<W-18;a+=14){
+  for(let b=18;b<H-18;b+=14){
+   const dist=(a-mx)**2+(b-my)**2
+   if(dist>=best||!clear(a,b))continue
+   if(a>s.x*z||b>s.y*z||W-a>(1650-s.x)*z||H-b>(2000-s.y)*z)continue
+   best=dist;tx=a;ty=b
+  }
+ }
+ if(clear(mx,my)&&s.x*z>=mx&&s.y*z>=my&&(1650-s.x)*z>=mx&&(2000-s.y)*z>=my){tx=mx;ty=my}
+ moveCamera(s.x+(mx-tx)/z,s.y+(my-ty)/z,z,focus?440:250)
+}
 function resize(){
  if(W===canvas.clientWidth&&H===canvas.clientHeight)return
+ const atHome=!zoom||Math.abs(zoom-startZoom())<.01
+ setMenu(false)
+ if(mobile())$('#options').append(tools)
+ else menu.after(tools)
  W=canvas.clientWidth;H=canvas.clientHeight;dpr=Math.min(2,devicePixelRatio)
- canvas.width=W*dpr;canvas.height=H*dpr;mx=W/2;my=H/2;halt();if(!zoom){cx=698;cy=935;zoom=Math.max(.28,W/1380,H/1250)}bound()
+ canvas.width=W*dpr;canvas.height=H*dpr;mx=W/2;my=H/2;halt();if(!zoom){cx=698;cy=935}zoom=atHome?startZoom():Math.max(zoom,minZoom());bound();if(sel)keepInView(sel,false)
 }
 function label(n,x,y,font,col,angle=0,bg='white'){
  c.save();c.translate(x,y);c.rotate(angle);c.textAlign='center';c.textBaseline='middle';c.font=font;c.lineWidth=4;c.strokeStyle=bg;c.strokeText(n,0,0);c.fillStyle=col;c.fillText(n,0,0);c.restore()
@@ -174,11 +217,11 @@ function render(){
   if(!sea)spaces.push([x,y,n.length*fs*.24])
  }
  hits=[]
- const gap=zoom>2?40:zoom>1?57:mobile()?54:Math.max(75,W*.099)
+ const gap=mobile()?Math.max(38,Math.min(57,45/zoom)):Math.max(44,Math.min(110,100/zoom))
  for(let s of sel?[sel,...visible]:visible){
   let x=ox+s.x*zoom,y=oy+s.y*zoom
   if(x<0||x>W||y<0||y>H||hits.some(h=>Math.hypot(h.x-x,h.y-y)<(level(s)?21:gap)))continue
-  if(s!==sel&&!level(s)&&(x<12||x>W-12||y<12||y>H-12||x<96&&y<52||spaces.some(([a,b,w])=>Math.abs(x-a)<w+11&&Math.abs(y-b)<21)))continue
+  if(s!==sel&&!level(s)&&(x<12||x>W-12||y<12||y>H-12||spaces.some(([a,b,w])=>Math.abs(x-a)<w+11&&Math.abs(y-b)<21)))continue
   hits.push({x,y,s})
  }
  if($('#names').checked){
@@ -219,19 +262,19 @@ function moveCamera(x,y,z,duration=360){
  else cameraFrame=requestAnimationFrame(step)
 }
 function focusZoom(f,x=mx,y=my,duration=205){
- let n=Math.min(10,Math.max(Math.min(1,Math.max(W/1650,H/2000)),(goalZoom??zoom)*f))
+ let n=Math.min(10,Math.max(minZoom(),(goalZoom??zoom)*f))
  moveCamera(cx+(x-mx)*(1/zoom-1/n),cy+(y-my)*(1/zoom-1/n),n,duration)
 }
 function drag(){
  if(dragFrame)return
  dragFrame=requestAnimationFrame(()=>{dragFrame=0;bound()})
 }
-function bound(){let dx=Math.max(0,(mx-36)/zoom),dy=Math.max(0,(my-36)/zoom);cx=Math.max(dx,Math.min(1650-dx,cx));cy=Math.max(dy,Math.min(2000-dy,cy));render()}
+function bound(){let dx=Math.max(0,mx/zoom),dy=Math.max(0,my/zoom);cx=Math.max(dx,Math.min(1650-dx,cx));cy=Math.max(dy,Math.min(2000-dy,cy));render()}
 $('#plus').onclick=()=>focusZoom(1.45);$('#minus').onclick=()=>focusZoom(1/1.45);$('#home').onclick=()=>{sel=null;detail();home()}
 canvas.onwheel=e=>{e.preventDefault();focusZoom(Math.exp(-e.deltaY*.0018),e.offsetX,e.offsetY,140)}
 let fingers=new Map(),moved=0
 function distance(){let [a,b]=fingers.values();return Math.hypot(a.x-b.x,a.y-b.y)}
-canvas.onpointerdown=e=>{halt();canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,{x:e.offsetX,y:e.offsetY});moved=fingers.size>1?20:0}
+canvas.onpointerdown=e=>{setMenu(false);halt();canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,{x:e.offsetX,y:e.offsetY});moved=fingers.size>1?20:0}
 $('#names').onchange=render
 const tip=$('#tip')
 canvas.onpointerleave=()=>tip.hidden=true
@@ -240,7 +283,7 @@ canvas.onpointermove=e=>{
  let a=fingers.get(e.pointerId),x=e.offsetX,y=e.offsetY
  if(!a){
   let h=find(x,y);canvas.style.cursor=h?'pointer':'grab';tip.hidden=!h
-  if(h){tip.textContent=h.s.name+' · '+(level(h.s)?'+'+fmt(earn(h.s))+'/dag':fmt(h.s.price));tip.style.left=Math.max(2,Math.min(W-tip.offsetWidth-3,h.x-tip.offsetWidth/2))+'px';tip.style.top=(h.y<55?h.y+18:h.y-tip.offsetHeight-18)+'px'}
+  if(h){tip.textContent=h.s.name+' · '+(level(h.s)?'+'+fmt(earn(h.s))+'/dag':fmt(h.s.price))}
   return
  }
 let d=fingers.size==2?distance():0;fingers.set(e.pointerId,{x,y});if(d){const [a,b]=fingers.values();return focusZoom(distance()/d,(a.x+b.x)/2,(a.y+b.y)/2,0)}
@@ -258,4 +301,4 @@ return {i,id,name,x,y,addr,type,price,base,rank:j<0?100+seed:j+Math.hypot(x-705,
 })
 let used=new Set();for(let s of shops.slice().sort((a,b)=>a.rank-b.rank)){if(used.has(s.name))s.rank+=1100;used.add(s.name)}
 ready=true;refresh();reveal($('#frame'))
-}).catch(e=>{console.error(e);$('#intro').textContent='Kartet kunne ikke lastes. Last siden på nytt.'})
+}).catch(e=>{console.error(e);notice('Kartet kunne ikke lastes. Last siden på nytt.')})

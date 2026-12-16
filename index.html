@@ -5,38 +5,109 @@
 <title>B-Town – Bergen</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#eee;color:#111;font:clamp(17px,1.42vw,22px)/1.26 "Times New Roman",Times,serif}
-main{width:min(84vw,1340px,145vh);margin:clamp(30px,7vh,100px) auto 34px}
-h1{font-size:clamp(36px,3.2vw,56px);line-height:1.05;margin:0 0 12px;letter-spacing:-1.4px;font-weight:500}
-.layout{display:grid;grid-template-columns:minmax(0,2.24fr) minmax(274px,1fr);gap:clamp(20px,2.1vw,36px)}
-#frame{position:relative;aspect-ratio:1.24;background:white;border:3px solid #111;overflow:hidden;min-height:480px}
-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
-#day,#toast,#tip{position:absolute;font:1em Arial,sans-serif;pointer-events:none;background:#fffc;padding:3px 6px}
-#day{top:9px;left:9px}#tip,#toast{background:#fff;border:1px solid;font:16px Arial,sans-serif;padding:6px 9px;max-width:95%}
-#toast{bottom:15px;left:50%;transform:translateX(-50%);text-align:center;width:max-content}
-a,.link{color:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
-button,input,select{font:inherit;color:inherit}button{cursor:pointer;padding:4px 13px}button:disabled{cursor:default;color:#888}
-.link{padding:0;border:none;background:none}.link:hover,a:hover{color:#11429e}
-footer,.row,.money{display:flex;justify-content:space-between;align-items:center;gap:10px}
-footer{font-size:.81em;margin-top:8px;color:#3d3d3d}footer a{text-decoration:none}footer .row{gap:6px}footer button:not(.link){height:28px;width:30px;padding:0;font:18px Arial}footer .link{margin-right:8px}
-aside{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:28px;padding:clamp(12px,2vw,33px) 0 clamp(12px,2vw,33px)}
-p{margin:0 0 1em}#intro p{margin:0}#account{width:100%;max-width:340px}.money{margin-bottom:6px}output,.price{font:.94em Arial,sans-serif;white-space:nowrap}
-#next{margin:11px 0 0;padding:5px 20px}#options{display:grid;gap:15px}.legend{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
-.dot{width:15px;height:15px;border-radius:50%;background:#929292;display:inline-block}.blue{background:#1759b6;margin-left:9px}
-label{cursor:pointer;display:flex;align-items:center;gap:8px}input[type=checkbox]{height:17px;width:17px;margin:0}
-nav{display:flex;gap:20px;flex-wrap:wrap}#help{align-self:start;justify-self:start}
-dialog{padding:22px;width:min(530px,94vw);max-height:88dvh;border:2px solid #111;background:#f4f4f4;color:#111;font-size:18px}
-dialog::backdrop{background:#0003}h2{font-size:1.3em;margin:0 0 5px;overflow-wrap:anywhere}
-#detail{width:100%;max-width:350px}#detail .row{align-items:flex-start}.close{padding:0 4px;font:24px Arial;border:none;background:transparent}
-small{display:block;font:15px/1.32 Arial,sans-serif;color:#505050}.actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:12px 0 5px}
-#directory[open]{display:flex;flex-direction:column;gap:14px;width:min(590px,94vw);height:min(660px,90dvh)}
-#query,select{min-width:0;padding:6px;font:16px Arial,sans-serif}#query{width:100%}select{flex:1}#list{overflow:auto}
-.shop{display:flex;justify-content:space-between;width:100%;align-items:center;padding:11px 5px;gap:8px;background:none;border:none;border-bottom:1px solid #ccc;text-align:left}
-.shop:hover{background:#e0e0e0}.shop span{overflow-wrap:anywhere}.price{text-align:right}.shop small{margin-top:3px}#total{font-size:16px}
-[hidden]{display:none!important}.touch{display:none}
-@media(pointer:coarse){.touch{display:inline}.mouse{display:none}}
-@media(max-width:1020px){main{width:93vw;margin-top:4vh}.layout{gap:18px}#frame{min-height:510px;aspect-ratio:1.08}aside{gap:22px}}
-@media(max-width:760px){body{font-size:18px}main{width:94%;margin:18px auto}.layout{display:block}h1{font-size:34px;margin-bottom:8px}#frame{min-height:0;aspect-ratio:auto;height:clamp(260px,44dvh,490px)}footer{font-size:13px}footer .link{margin-right:0}aside{gap:18px;padding:16px 2px}#account{max-width:none;display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 18px}.money{margin:0}#next{grid-column:2;grid-row:1/3;margin:0;padding:8px}#intro{order:1}#options{gap:14px}#detail{max-width:none}.legend{font-size:16px}#day{font-size:16px;top:5px;left:5px}dialog{padding:14px}select{font-size:15px}}
+*{box-sizing:border-box}
+:root{--edge:clamp(14px,1.6vw,28px);--width:clamp(249px,21vw,305px);--line:1.5px solid #171717;--paper:#fff}
+body{margin:0;background:white;color:#111;font:18px/1.25 "Times New Roman",Times,serif;overflow:hidden}
+main,#frame,canvas{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+main{height:100dvh;isolation:isolate}
+canvas{touch-action:none;cursor:grab}
+a,.link{color:inherit;text-decoration:underline;text-underline-offset:3px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:#f4f4f4;border:1px solid #333;border-radius:0;padding:6px 12px}
+button:hover:not(:disabled){background:#e9e9e9}
+button:disabled{cursor:default;color:#777;border-color:#aaa}
+.link,.close{background:none;border:0;padding:0}
+.link:hover:not(:disabled),a:hover{color:#11429e;background:transparent}
+.row,.money,nav,.legend{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{margin:0;line-height:1;letter-spacing:-1.5px;font-size:36px;font-weight:500}
+h2{font-size:1.3em;margin:0 0 5px;overflow-wrap:anywhere}
+p{margin:0 0 1em}
+.left,.right,footer,#tools{position:absolute;z-index:2}
+.left,.right{top:var(--edge);width:var(--width);max-height:calc(100% - 2 * var(--edge) - 80px);overflow:auto;overscroll-behavior:contain}
+.left,footer{left:var(--edge)}
+.right,#tools{right:var(--edge)}
+.paper,dialog{background:var(--paper);border:var(--line);padding:16px}
+.headline{border-bottom:1px solid #bbb;padding-bottom:12px;margin-bottom:12px}
+#day{font-size:18px;white-space:nowrap}
+.money{margin-bottom:6px}
+output,.price{font:16px Arial,sans-serif;white-space:nowrap}
+#next{margin:7px 0 0;width:100%;padding:6px 10px}
+#toast{display:block;margin-top:9px;font-size:16px;overflow-wrap:anywhere}
+#options nav{flex-wrap:wrap;gap:8px;font-size:17px}
+#options nav+nav{margin-top:10px}
+#intro,#detail{border-top:1px solid #bbb;margin-top:14px;padding-top:13px}
+#intro p{font-size:16px;color:#454545;margin:0}
+#tip{display:block;overflow-wrap:anywhere}
+#tip:not([hidden])~p{display:none}
+#detail .row{align-items:flex-start}
+#detail output{display:block;margin-top:2px}
+.close{font:24px/1 Arial;min-width:24px}
+small{display:block;font:14px/1.32 Arial,sans-serif;color:#505050}
+.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:11px 0 7px;font-size:16px}
+#tools,footer{bottom:var(--edge);font-size:16px}
+#tools{width:var(--width);padding:12px 16px}
+.legend{justify-content:flex-start;margin-bottom:9px;gap:7px}
+.dot{width:14px;height:14px;border-radius:50%;background:#929292;display:inline-block}
+.blue{background:#1759b6;margin-left:7px}
+label{cursor:pointer;display:flex;align-items:center;gap:8px}
+input[type=checkbox]{height:16px;width:16px;margin:0}
+footer .row{background:white;border:var(--line);width:max-content;gap:0}
+footer button{border:none;background:white;padding:0;width:38px;height:37px;font:21px Arial}
+footer button+button{border-left:1px solid #777}
+footer #home{width:auto;padding:0 12px;font:16px "Times New Roman",serif}
+footer a{display:inline-block;font-size:14px;background:#fff;color:#333;margin-top:5px;padding:1px 3px;text-decoration:none}
+dialog{position:fixed;inset:var(--edge) var(--edge) auto auto;margin:0;width:min(415px,100vw - 2 * var(--edge));max-height:calc(100dvh - 2 * var(--edge));color:#111;font-size:18px;overscroll-behavior:contain}
+dialog::backdrop{background:#00000009}
+#directory[open]{display:flex;flex-direction:column;gap:14px;height:calc(100dvh - 2 * var(--edge))}
+#query,select{min-width:0;padding:6px;font:16px Arial,sans-serif}
+#query{width:100%}select{flex:1}#list{overflow:auto}
+.shop{display:flex;justify-content:space-between;width:100%;align-items:center;padding:11px 3px;gap:8px;background:none;border:none;border-bottom:1px solid #ccc;text-align:left}
+.shop span{overflow-wrap:anywhere}.price{text-align:right}.shop small{margin-top:3px}#total{font-size:16px}
+[hidden],.touch,#toggle,#mobileClose{display:none!important}
+@media(pointer:coarse){.touch{display:inline!important}.mouse{display:none}}
+@media(max-height:590px) and (min-width:761px){.paper{padding:10px}.headline{margin-bottom:6px;padding-bottom:6px}.right,.left{max-height:calc(100% - 2 * var(--edge) - 85px)}}
+@media(max-width:760px){
+ :root{--edge:10px;--width:224px;--line:1px solid #171717}
+ body{font-size:16px}
+ .left{width:180px;max-height:calc(100% - 84px)}
+ .paper{padding:10px}
+ h1{font-size:25px;letter-spacing:-1px}
+ .headline{padding-bottom:6px;margin-bottom:6px}
+ #day{font-size:15px}.money{font-size:14px;gap:4px;flex-wrap:wrap;margin-bottom:4px}
+ .money span{display:none}output{font-size:14px}
+ #next{margin-top:3px;padding:4px}
+ #toggle{display:block!important;position:absolute;top:var(--edge);right:var(--edge);height:38px;background:white;z-index:3}
+ .right{display:none;max-height:calc(100% - 2 * var(--edge) - 52px);width:min(265px,100vw - 20px);top:auto;bottom:var(--edge);z-index:4}
+ .right.open{display:block;top:var(--edge);bottom:auto;z-index:5}
+ .right.open #mobileClose{display:flex!important;margin-bottom:10px}
+ .right:not(.open):has(#detail:not([hidden])){display:block;max-height:calc(100% - 165px)}
+ .right:not(.open) #options,.right:not(.open) #intro,.right.open #detail,.right.open #intro{display:none}
+ .right:not(.open) #detail{margin:0;border:none;padding:0}
+ 
+ #tools{display:none}
+ main:has(.right.open) .left,main:has(.right.open) #toggle{visibility:hidden}
+ #options #tools{display:block;position:static;border:0;padding:12px 0 0;margin-top:12px;width:auto;border-top:1px solid #bbb}
+ footer{display:flex;flex-direction:column;gap:7px;pointer-events:none}
+ footer a,footer .row{pointer-events:auto}
+ footer a{font-size:12px;position:fixed;right:0;bottom:0;margin:0}
+ footer .row{flex-direction:column}
+ footer button{width:38px;height:38px}
+ footer button+button{border:none;border-top:1px solid #999}
+ footer #home{width:38px;font-size:0;padding:0}
+ footer #home::after{content:'◎';font:24px Arial}
+ .right:not(.open){bottom:23px;width:min(270px,100vw - 72px)}
+ #detail output{display:inline}
+ #detail .actions{gap:7px}
+ dialog{padding:13px;font-size:16px}
+ .price,.shop small{font-size:13px}
+}
+@media(min-width:510px) and (max-width:760px){main:has(.right.open) .left{visibility:visible}}
+@media(max-height:450px) and (max-width:760px){
+ .right:not(.open):has(#detail:not([hidden])){max-height:calc(100% - 78px)}
+ .left{width:165px}
+ footer .row{flex-direction:row}
+ footer button+button{border:none;border-left:1px solid #999}
+}
 #route,#effects{position:absolute;pointer-events:none;inset:0}
 #route{transform-origin:0 0;height:0;width:0}
 #ferry{position:absolute;width:47px;left:-31px;top:-10px;transform-origin:31px 10px;animation:sail 36s linear infinite}
@@ -69,9 +140,6 @@ small{display:block;font:15px/1.32 Arial,sans-serif;color:#505050}.actions{displ
 @media(max-width:760px){#ferry{width:31px;left:-20px;top:-6px;transform-origin:20px 6px}}
 </style>
 <main>
-<h1>B-Town</h1>
-<div class="layout">
-<div>
 <div id="frame">
 <canvas aria-label="Kart over Bergen sentrum. Velg en butikk på kartet eller i butikklisten."></canvas>
 <div id="route" hidden aria-hidden="true">
@@ -84,26 +152,35 @@ small{display:block;font:15px/1.32 Arial,sans-serif;color:#505050}.actions{displ
 </svg>
 </div>
 <div id="effects" aria-hidden="true"></div>
-<span id="day"></span><span id="tip" hidden></span><span id="toast" role="status" hidden></span>
 </div>
-<footer><a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap-bidragsytere</a>
-<div class="row"><button class="link" id="home">Vis sentrum</button><button id="minus" aria-label="Zoom ut">−</button><button id="plus" aria-label="Zoom inn">+</button></div></footer>
-</div>
-<aside>
-<div id="intro"><p>Velg en butikk på kartet.<br>Dra for å flytte kartet.<br><span class="mouse">Zoom med musehjulet.</span><span class="touch">Zoom med to fingre.</span></p></div>
-<section id="detail" hidden></section>
+<aside class="left paper" aria-label="Spillstatus">
+<div class="headline row"><h1>B-Town</h1><span id="day"></span></div>
 <section id="account">
 <div class="money">Saldo <output id="money"></output></div>
-<div class="money">Inntekt per dag <output id="income"></output></div>
-<button id="next">Neste dag</button>
+<div class="money"><div>Inntekt<span> per dag</span></div><output id="income"></output></div>
+<button id="next" title="Neste dag (N)">Neste dag</button>
 </section>
+<span id="toast" role="status" hidden></span>
+</aside>
+<button id="toggle" aria-expanded="false" aria-controls="options">Meny</button>
+<aside class="right paper" aria-label="Butikker og oppdrag">
+<div id="mobileClose" class="row">Meny<button class="close" aria-label="Lukk meny">×</button></div>
 <div id="options">
 <nav><button id="market" class="link">Alle butikker</button><button id="mine" class="link">Mine butikker (<span id="count">0</span>)</button></nav>
-<div class="legend"><span class="dot"></span> Til salgs <span class="dot blue"></span> Dine butikker</div>
-<label><input type="checkbox" id="names">Vis gatenavn</label>
 <nav><button class="link" id="goals">Oppdrag (0/4)</button><button id="help" class="link">Spilleregler</button></nav>
 </div>
-</aside></div></main>
+<div id="intro"><span id="tip" hidden></span><p>Velg en butikk på kartet.<br>Dra for å flytte kartet.<br><span class="mouse">Zoom med musehjulet.</span><span class="touch">Zoom med to fingre.</span></p></div>
+<section id="detail" hidden></section>
+</aside>
+<section id="tools" class="paper">
+<div class="legend"><span class="dot"></span> Til salgs <span class="dot blue"></span> Dine butikker</div>
+<label><input type="checkbox" id="names">Vis gatenavn</label>
+</section>
+<footer>
+<div class="row"><button id="plus" aria-label="Zoom inn">+</button><button id="minus" aria-label="Zoom ut">−</button><button id="home" aria-label="Vis sentrum">Vis sentrum</button></div>
+<a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap-bidragsytere</a>
+</footer>
+</main>
 <dialog id="missions"></dialog>
 <dialog id="rules"></dialog>
 <dialog id="directory">
@@ -113,4 +190,4 @@ small{display:block;font:15px/1.32 Arial,sans-serif;color:#505050}.actions{displ
 <select id="sort" aria-label="Sorter etter"><option>Anbefalt</option><option>Lavest pris</option><option>Høyest inntekt</option><option>Navn</option></select></div>
 <div id="total"></div><div id="list"></div>
 </dialog>
-<script src="game.js"></script></html>
+<script src="game.js?v=fullscreen1"></script></html>
