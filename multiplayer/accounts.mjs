@@ -51,8 +51,9 @@ async function authenticate(req,db,now,body){
  if(!['login','register','transfer'].includes(action))return fail('Ukjent valg.')
  const name=typeof body.name==='string'?body.name.trim().normalize('NFC'):''
  if(!/^[A-Za-zÆØÅæøå0-9_-]{3,18}$/.test(name))return fail('Bruk 3–18 bokstaver, tall, bindestrek eller understrek i navnet.')
- if(typeof body.password!=='string'||[...body.password].length<15||body.password.length>128||!body.password.trim())
-  return fail('Velg et passord på 15–128 tegn. Prøv en setning med flere ord.')
+ if(typeof body.password!=='string'||body.password.length>128||!body.password.trim())
+  return fail('Skriv inn et passord på opptil 128 tegn.')
+ if(action!=='login'&&[...body.password].length<6)return fail('Bruk minst 6 tegn.')
  const handle=name.toLowerCase()
  const ip=req.headers.get('cf-connecting-ip')
  const slow=()=>fail('For mange forsøk. Prøv igjen om ti minutter.',429)

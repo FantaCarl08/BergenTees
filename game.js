@@ -57,13 +57,13 @@ function refresh(){
  $('#count').textContent=shops.filter(mine).length
  $('#next').textContent=state.rate?'Hent '+fmt(state.pending):'Finn en butikk'
  $('#next').disabled=!!state.rate&&!state.pending
- $('#sync').textContent=state.rate?'Saldo inkl. opptjent inntekt':''
+ $('#sync').textContent=state.rate?'Opptjent inntekt er med i saldoen.':''
  const incoming=deals.filter(d=>d.status==='open'&&d.author!==state.id).length
- $('#bids').textContent='Bud'+(incoming?' ('+incoming+')':'')
+ $('#bids span').textContent='Bud'+(incoming?' ('+incoming+')':'')
  $('#bids').classList.toggle('new',!!incoming)
  $('#toggle').textContent=incoming?'Meny ('+incoming+')':'Meny'
  const due=state.missions.filter(v=>v===1).length
- $('#goals').textContent=due?'Hent bonus ('+due+')':'Oppdrag ('+state.missions.filter(Boolean).length+'/4)'
+ $('#goals').textContent=due?'Bonus ('+due+')':'Oppdrag '+state.missions.filter(Boolean).length+'/4'
  $('#goals').classList.toggle('ready',!!due)
  const priority=s=>mine(s)?0:title(s)?.price?1:title(s)?2:3
  visible=shops.slice().sort((a,b)=>priority(a)-priority(b)||a.rank-b.rank)
@@ -347,17 +347,9 @@ function render(){
  boat.style.setProperty('--reach',(562.5*zoom)+'px')
  c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=Hills.land;c.fillRect(0,0,W,H)
  c.save();c.translate(ox,oy);c.scale(zoom,zoom);c.lineJoin=c.lineCap='round'
- function layer(k,f,w){if(!paths[k])return;if(w){c.strokeStyle=f;c.lineWidth=w/zoom;c.stroke(paths[k])}else{c.fillStyle=f;c.fill(paths[k])}}
  const water=Hills.water
  Hills.draw(c,zoom)
- layer('boundary','#fff')
- c.save();c.clip(paths.boundary)
- layer('park','#d9e8ce');Hills.parks(c)
- layer('water',water);layer('pier','#fff')
- if(zoom>1.6)layer('building','#f5f5f5')
- if(zoom>=.21)layer('road','#e9e7e2',Math.min(1.7,zoom*3.3))
- layer('main','#d5d1c8',Math.min(2.7,zoom*6));c.restore()
- layer('boundary','#405550',zoom<.21?1:1.4)
+ Hills.city(c,paths,zoom)
  c.restore()
  Hills.edges(c,ox,oy,zoom,W,H)
  Hills.peaks(c,ox,oy,zoom,W,H)
@@ -373,15 +365,19 @@ function render(){
   if(x<0||y<0||x>W||y>H||mobile()&&n==='Fisketorget'&&zoom<.52)continue
   if(n==='Nordnesparken'&&zoom<.68)continue
   if(zoom<.19&&n!=='Bryggen'&&n!=='Nordnes')continue
-  if(zoom<.36&&!['Nordnes','Bryggen','Torgallmenningen','Nygård','Fjellsiden'].includes(n))continue
+  if(zoom<.42&&!['Nordnes','Bryggen','Torgallmenningen','Nygård','Fjellsiden'].includes(n))continue
   if(zoom<.23&&['Fjellsiden','Nygård'].includes(n))continue
-  let fs=zoom<.36?13:mobile()?14:17
+  let fs=zoom<.36?13:mobile()?14:16
   if(sea&&n==='Smålungeren'&&zoom<.55)continue
-  label(n,x,y,(sea?'italic ':'')+fs+'px Georgia,serif',sea?'#536976':'#454545',angle,sea?water:'#fff')
-  if(!sea)spaces.push([x,y,n.length*fs*.24])
+  c.font=fs+'px Georgia,serif'
+  const half=c.measureText(n).width/2
+  if(spaces.some(([a,b,w])=>Math.abs(x-a)<w+half+6&&Math.abs(y-b)<fs+6))continue
+  label(n,x,y,(sea?'italic ':'')+fs+'px Georgia,serif',sea?'#3d6979':'#344d43',angle,sea?water:'#fdfbf4')
+  spaces.push([x,y,half])
  }
  hits=[]
- const gap=zoom<.6?Math.max(32,zoom*130):mobile()?Math.max(38,Math.min(57,45/zoom)):Math.max(44,Math.min(110,100/zoom))
+ // Keep the overview sparse, then expose more individual businesses as you zoom.
+ const gap=mobile()?Math.max(40,Math.min(61,48/zoom)):Math.max(44,Math.min(84,76/zoom))
  for(let s of sel?[sel,...visible]:visible){
   let x=ox+s.x*zoom,y=oy+s.y*zoom
   if(x<0||x>W||y<0||y>H||hits.some(h=>Math.hypot(h.x-x,h.y-y)<(level(s)?21:gap)))continue
@@ -397,9 +393,10 @@ function render(){
   }
  }
  for(let {x,y,s} of hits.slice().reverse()){
-  let radius=zoom<.6?Math.max(4,zoom*14):mobile()?7:Math.min(10,Math.max(8,W/98))
-  c.beginPath();c.arc(x,y,radius,0,7);c.fillStyle=mine(s)?'#1759b6':title(s)?.price?'#be5322':title(s)?'#222':'#929292';c.fill()
-  if(sel===s){c.beginPath();c.arc(x,y,radius+4,0,7);c.strokeStyle='#111';c.lineWidth=1.8;c.stroke()}
+  let radius=Math.min(mobile()?7:8,Math.max(4.3,zoom*11))+(mine(s)||title(s)?.price?1:0)
+  c.beginPath();c.arc(x,y,radius,0,7);c.fillStyle=mine(s)?'#256bb6':title(s)?.price?'#cc5925':title(s)?'#243830':'#879894';c.fill()
+  c.lineWidth=1.7;c.strokeStyle='#fff';c.stroke()
+  if(sel===s){c.beginPath();c.arc(x,y,radius+4,0,7);c.strokeStyle='#1c4239';c.lineWidth=1.8;c.stroke()}
  }
 }
 let cameraFrame=0,goalZoom,dragFrame=0

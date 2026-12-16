@@ -1,1 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" fill="white" stroke="#111" stroke-width="2"/><path fill="#111" fill-rule="evenodd" d="M7 6H16C25 6 25 14 20 15C27 16 26 26 17 26H7V24H10V8H7ZM14 8V14H16C20 14 20 8 16 8ZM14 16V24H16C22 24 22 16 16 16Z"/><circle cx="26" cy="25" r="3" fill="#1759b6"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 82 57" fill="none">
+ <g stroke="#233d37" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1">
+  <path d="M3 52V24L15 11l12 13v28" fill="#dcad57"/>
+  <path d="M27 52V18L41 3l14 15v34" fill="#ba5940"/>
+  <path d="M55 52V24l12-13 12 13v28" fill="#faf6e7"/>
+  <path d="M1 25 15 10l12 13m-2-4L41 2l16 17m-2 4 12-13 14 15M2 53h78"/>
+  <path fill="#324c44" stroke="none" d="M9 27h4v6H9zm8 0h4v6h-4zM9 38h4v6H9zm8 0h4v6h-4zM35 40h12v12H35zm26-13h4v6h-4zm8 0h4v6h-4zM61 38h4v6h-4zm8 0h4v6h-4z"/>
+  <path fill="#fff8e7" stroke="none" d="M39 13h4v6h-4zm-5 12h5v7h-5zm9 0h5v7h-5z"/>
+ </g>
+</svg>

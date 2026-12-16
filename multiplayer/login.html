@@ -1,109 +1,160 @@
 <!doctype html>
-<html lang="no"><meta charset="utf-8">
+<html lang="no">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>B-Town – Bergen</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#e6edef;color:#121212;font:19px/1.34 "Times New Roman",serif}canvas{position:fixed;inset:0;width:100%;height:100%;z-index:-1}main{min-height:100dvh;display:grid;align-items:center;padding:25px max(5vw,18px) 53px}article{background:white;border:2px solid #141414;padding:clamp(20px,3vw,38px);max-width:410px}h1{font-size:57px;font-weight:400;letter-spacing:-3px;margin:0;line-height:1}header{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #aaa;padding-bottom:15px}small{display:block;color:#414141;font:14px/1.45 Arial}p{margin:22px 0}a{color:inherit}article{width:100%}p{margin:16px 0}form{display:grid;gap:12px}label{display:grid;gap:4px;font-size:17px}
-input,button{border:1px solid #222;border-radius:0;color:inherit;padding:10px;font:17px "Times New Roman",serif}
-input{font:16px Arial,sans-serif;min-width:0;width:100%}button{cursor:pointer;background:#f1f3ee}
-button:hover{background:#e2ebdd}button:disabled{cursor:wait}
-#submit{background:#234638;color:white;font-size:19px}#submit:hover{background:#143627}
-#switch{border:0;padding:0;background:none;text-decoration:underline;margin:15px 0}
-#status{color:#902711}small:empty{display:none}details{border-top:1px solid #bbb;padding-top:12px;font-size:16px}
-summary{cursor:pointer}details small{margin-top:8px}details a{display:inline-block;margin-top:8px}
-[hidden]{display:none!important}
-@media(max-width:560px){main{padding-top:clamp(18px,18vh,155px)}h1{font-size:46px}}
-footer{position:fixed;bottom:10px;right:10px;background:#fff;font-size:14px;padding:3px 7px}
+*{box-sizing:border-box}
+:root{--ink:#183c34;--muted:#52665f;--line:#d5ddd8}
+body{margin:0;background:#dae9ed;color:var(--ink);font:15px/1.45 Arial,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
+main{min-height:100dvh;display:grid;align-items:center;padding:36px clamp(24px,6vw,112px) 54px}
+article{width:min(378px,100%);background:#fffefa;border:1px solid #344e44;border-radius:6px;padding:clamp(23px,2.65vw,36px);box-shadow:0 5px 18px #213e3412}
+header{display:flex;gap:14px;align-items:center}
+h1{font:normal 49px/1 Georgia,"Times New Roman",serif;letter-spacing:-2.7px;margin:0}
+p{margin:15px 0 20px;color:var(--muted);text-wrap:pretty}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+button:disabled{cursor:wait;opacity:.65}
+button:hover,a:hover{color:#061d15}
+:focus-visible{outline:2px solid #287467;outline-offset:3px}
+nav{display:flex;gap:24px;margin:0 0 20px;border-bottom:1px solid var(--line)}
+nav button{padding:0 0 10px;color:var(--muted);margin-bottom:-1px;border-bottom:2px solid transparent}
+nav button[aria-pressed=true]{border-color:var(--ink);color:var(--ink);font-weight:bold}
+form{display:grid;gap:15px}
+label{display:block;font-size:14px;font-weight:600;margin-bottom:5px}
+input{border:1px solid #abbab3;border-radius:3px;background:white;padding:10px 12px;font-size:16px;width:100%;min-width:0}
+input:focus{outline:2px solid #27725b;outline-offset:-1px}
+.pass{position:relative}
+.pass input{padding-right:65px}
+#reveal{position:absolute;right:0;top:0;height:100%;padding:0 14px;font-size:14px}
+#hint{float:right;color:var(--muted);font-weight:400;font-size:13px}
+#submit{background:var(--ink);color:#fff;border-radius:3px;font-size:16px;font-weight:600;padding:12px;margin-top:4px}
+#submit:hover{background:#28584a}
+#status{color:#a1331f;font-size:14px}
+#status:empty,[hidden]{display:none!important}
+small,details{font:13px/1.5 Arial,sans-serif;color:var(--muted)}
+summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'+';font-size:18px;line-height:1}
+details[open] summary::after{content:'−'}
+details{margin-top:19px}details small{display:block;margin:8px 0}
+a{color:inherit;text-underline-offset:3px}
+footer{position:fixed;bottom:0;right:0;background:#fffefaeb;font-size:11px;color:#455952;padding:4px 9px}
+footer a{text-decoration:none}footer a:hover{text-decoration:underline}
+@media(max-width:720px){main{justify-items:center;padding:clamp(32px,22vh,210px) 16px 44px}article{padding:23px}h1{font-size:42px}p{margin:10px 0 15px}nav{margin-bottom:16px}}
+@media(max-height:630px){main{padding-top:20px;padding-bottom:34px}}
 </style>
 <canvas aria-hidden="true"></canvas>
 <main><article>
-<header><h1>B-Town</h1><i>Bergen</i></header>
-<p id="intro">Logg inn for å kjøpe butikker og handle med andre spillere i Bergen.</p>
+<header><img src="favicon.svg" width="60" height="42" alt=""><h1>B-Town</h1></header>
+<p id="intro">Kjøp butikker i Bergen og forhandle med andre spillere.</p>
+<nav aria-label="Konto">
+<button id="login" aria-pressed="true">Logg inn</button>
+<button id="register" aria-pressed="false">Opprett konto</button>
+</nav>
 <form id="account" method="post" action="/auth">
-<label>Brukernavn<input required minlength="3" maxlength="18" name="name" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
-<label>Passord<input required type="password" maxlength="128" name="password" autocomplete="current-password"></label>
-<small id="hint" hidden>Bruk minst 15 tegn, gjerne en setning du husker. Lag et eget passord for B-Town. Du kan ikke tilbakestille det via e-post.</small>
-<label id="again" hidden>Gjenta passord<input type="password" maxlength="128" name="repeat" autocomplete="new-password" disabled></label>
-<small role="status" id="status"></small>
+<div><label for="user">Brukernavn</label><input id="user" required minlength="3" maxlength="18" name="name" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
+<div><label for="password">Passord <span id="hint" hidden>Minst 6 tegn</span></label>
+<div class="pass"><input id="password" required type="password" maxlength="128" name="password" autocomplete="current-password"><button id="reveal" type="button" aria-controls="password" aria-label="Vis passord">Vis</button></div></div>
+<div role="status" id="status"></div>
 <button id="submit">Logg inn</button>
+<small id="note" hidden>Husk passordet. Det kan ikke tilbakestilles via e-post.</small>
 </form>
-<button id="switch" type="button">Opprett konto</button>
-<details id="older"><summary>Har du spilt her før uten passord?</summary>
-<small>Bekreft den gamle ChatGPT-kontoen én gang og lag et B-Town-passord. Du beholder butikkene, saldoen og budene dine.</small>
-<a target="_top" href="/signin-with-chatgpt?return_to=%2F%3Foverfor%3D1">Overfør gammel spiller</a>
+<details id="older"><summary>Overfør en gammel spiller</summary>
+<small>Bekreft den gamle ChatGPT-kontoen én gang. Du beholder butikkene, saldoen og budene dine.</small>
+<a target="_top" href="/signin-with-chatgpt?return_to=%2F%3Foverfor%3D1">Fortsett til bekreftelse</a>
 </details>
+</article></main>
+<footer><a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap</a> · <a href="https://www.kartverket.no/" target="_blank">© Kartverket</a> · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank">Mapzen</a></footer>
 <script>
 {
- const form=document.querySelector('#account'),el=id=>document.getElementById(id)
- const fields=form.elements
+ const el=id=>document.getElementById(id),form=el('account'),password=el('password')
  let action
+ function reveal(show){
+  password.type=show?'text':'password'
+  el('reveal').textContent=show?'Skjul':'Vis'
+  el('reveal').setAttribute('aria-label',el('reveal').textContent+' passord')
+ }
  function mode(next){
+  if(next===action)return
   action=next
   const login=next==='login',transfer=next==='transfer'
-  el('intro').textContent=login?'Logg inn for å kjøpe butikker og handle med andre spillere i Bergen.':transfer?'Skriv det gamle spillernavnet ditt og lag et nytt passord for B-Town.':'Du starter med 500 000 spillkroner. Brukernavnet ditt blir synlig for andre spillere.'
+  el('intro').textContent=login?'Kjøp butikker i Bergen og forhandle med andre spillere.':transfer?'Bruk det gamle spillernavnet ditt og velg et nytt passord.':'Du får 500 000 spillkroner. Andre spillere ser brukernavnet ditt.'
   el('submit').textContent=login?'Logg inn':transfer?'Lagre passord og spill':'Opprett konto'
-  el('switch').textContent=login?'Opprett konto':'Tilbake til innlogging'
-  el('again').hidden=el('hint').hidden=fields.repeat.disabled=login
-  fields.repeat.required=!login
-  fields.password.autocomplete=login?'current-password':'new-password'
-  fields.password.minLength=login?1:15
-  fields.password.value=fields.repeat.value=el('status').textContent=''
+  el('login').setAttribute('aria-pressed',String(login))
+  el('register').setAttribute('aria-pressed',String(next==='register'))
+  el('register').hidden=transfer
+  el('login').textContent=transfer?'Tilbake til innlogging':'Logg inn'
+  el('hint').hidden=el('note').hidden=login
   el('older').hidden=!login
+  password.autocomplete=login?'current-password':'new-password'
+  password.value=el('status').textContent=''
+  reveal(false)
  }
  mode(new URLSearchParams(location.search).get('overfor')==='1'?'transfer':'login')
- el('switch').onclick=()=>{mode(action==='login'?'register':'login');fields.namedItem('name').focus()}
+ el('reveal').onclick=()=>reveal(password.type==='password')
+ for(const id of ['login','register'])el(id).onclick=()=>{mode(id);el('user').focus()}
  form.onsubmit=async e=>{
   e.preventDefault()
   const status=el('status')
-  if(action!=='login'&&fields.password.value!==fields.repeat.value){status.textContent='Passordene er ikke like.';return}
   if(el('submit').disabled)return
-  el('submit').disabled=el('switch').disabled=true
+  if(action!=='login'&&[...password.value].length<6){status.textContent='Bruk minst 6 tegn.';password.focus();return}
+  el('submit').disabled=el('login').disabled=el('register').disabled=true
   status.textContent=''
   try{
-   const response=await fetch('/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,name:fields.namedItem('name').value,password:fields.password.value})})
+   const response=await fetch('/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,name:el('user').value,password:password.value})})
    const result=await response.json()
    if(!response.ok){status.textContent=result.error||'Prøv igjen.';return}
    form.reset()
    const session=await fetch('/api',{cache:'no-store'})
-   if(session.status===401){status.textContent='Kontoen er registrert. Tillat informasjonskapsler og logg inn igjen.';return}
+   if(session.status===401){status.textContent='Tillat informasjonskapsler og logg inn igjen.';return}
    location.replace('/')
   }catch{status.textContent='Får ikke kontakt med spillet. Prøv igjen.'}
-  finally{el('submit').disabled=el('switch').disabled=false}
+  finally{el('submit').disabled=el('login').disabled=el('register').disabled=false}
  }
 }
 </script>
-</article></main>
-<footer><a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap</a> · <a href="https://www.kartverket.no/" target="_blank">© Kartverket</a> · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank">Mapzen</a></footer>
 <script src="terrain.js"></script>
 <script>
-fetch('bergen.json').then(r=>r.json()).then(([d,points])=>{
- const canvas=document.querySelector('canvas'),c=canvas.getContext('2d')
- function show(){
-  const w=innerWidth,h=innerHeight,r=Math.min(devicePixelRatio,2)
-  canvas.width=w*r;canvas.height=h*r
-  const narrow=w<760
-  const z=narrow?Math.max(w/2860,Math.min(w/2060,h/3700)):Math.min(w/8480,h/6320)
-  const ox=narrow?w*.5-2100*z:Math.max(w*.55,Math.min(w*.72,575))-480*z,oy=narrow?h*.12+720*z:h*.5-1884*z
-  c.scale(r,r);c.save();c.translate(ox,oy);c.scale(z,z)
-  function draw(k,f,l){const p=new Path2D()
-   for(const line of d[k]){p.moveTo(line[0],line[1]);for(let i=2;i<line.length;i+=2)p.lineTo(line[i],line[i+1])}
-   if(l){c.lineWidth=l/z;c.strokeStyle=f;c.stroke(p)}else{c.fillStyle=f;c.fill(p)}return p
+fetch('bergen.json').then(r=>r.json()).then(([data])=>{
+ const canvas=document.querySelector('canvas'),c=canvas.getContext('2d'),houses=document.querySelector('header img')
+ const paths={}
+ for(const key of ['boundary','park','road','main','water','pier']){
+  const p=paths[key]=new Path2D()
+  for(const line of data[key]||[]){
+   p.moveTo(line[0],line[1]);for(let i=2;i<line.length;i+=2)p.lineTo(line[i],line[i+1])
   }
-  Hills.draw(c,z)
-  c.save();c.clip(draw('boundary','white'));Hills.parks(c)
-  draw('road','#e8e6df',Math.min(1.5,5*z));draw('main','#d2cfc8',Math.min(2.5,7*z));draw('water',Hills.water)
-  const dots=[]
-  for(const [,,x,y] of points){
-   if(dots.some(p=>Math.hypot(x-p[0],y-p[1])*z<Math.min(65,320*z)))continue
-   dots.push([x,y]);c.beginPath();c.arc(x,y,Math.min(6,30*z)/z,0,7);c.fillStyle='#a3a3a3';c.fill()
-  }
-  c.restore();draw('boundary','#405550',1.2);c.restore()
-  Hills.edges(c,ox,oy,z,w,h);Hills.peaks(c,ox,oy,z,w,h)
-  c.textAlign='center';c.lineWidth=4;c.strokeStyle='white';c.fillStyle='#263943'
-  c.font='bold 21px Georgia,serif'
-  c.strokeText('Bergen',ox+500*z,oy+1050*z);c.fillText('Bergen',ox+500*z,oy+1050*z)
  }
- onresize=show;show()
+ function show(){
+  const w=innerWidth,h=innerHeight,r=Math.min(devicePixelRatio,2),narrow=w<=720
+  canvas.width=w*r;canvas.height=h*r
+  const left=narrow?0:document.querySelector('article').getBoundingClientRect().right
+  const z=narrow?w/1850:Math.min((w-left)/2930,h/2300)
+  const ox=narrow?w*.51-550*z:(left+w)*.5-590*z,oy=narrow?h*.15-820*z:h*.49-880*z
+  c.scale(r,r);c.save();c.translate(ox,oy);c.scale(z,z)
+  Hills.draw(c,z);Hills.city(c,paths,z)
+  c.restore()
+  Hills.edges(c,ox,oy,z,w,h)
+  if(!narrow)Hills.peaks(c,ox,oy,z,w,h)
+  function name(text,a,b,size,sea=false){
+   const x=ox+a*z,y=oy+b*z
+   c.font=(sea?'italic ':'')+size+'px Georgia,serif';c.textAlign='center';c.textBaseline='middle'
+   const hw=c.measureText(text).width/2
+   if(x<left+hw+6||x>w-hw-6||y<size||y>h-size)return
+   c.lineWidth=4;c.strokeStyle=sea?Hills.water:'#fffef7';c.lineJoin='round';c.strokeText(text,x,y)
+   c.fillStyle=sea?'#416d80':'#254238';c.fillText(text,x,y)
+  }
+  const x=ox+670*z,y=oy+630*z
+  if(houses.complete&&houses.naturalWidth)c.drawImage(houses,x-24,y-33,48,33)
+  name('Bergen',670,630+21/z,narrow?28:Math.min(42,26+z*38))
+  if(z>.21&&!narrow){
+   name('Nordnes',-158,624,17);name('Nøstet',-85,1360,16)
+   name('Fjellsiden',1230,400,17);name('Nygård',653,1585,17)
+   name('Puddefjorden',-630,1810,17,true)
+  }
+ }
+ houses.addEventListener('load',show);onresize=show;show()
 })
 </script></html>
